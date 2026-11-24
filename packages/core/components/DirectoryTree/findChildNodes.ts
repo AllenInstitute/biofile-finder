@@ -1,8 +1,8 @@
 import { defaults, isEmpty, pull } from "lodash";
 
 import { NO_VALUE_NODE, ROOT_NODE } from "./directory-hierarchy-state";
-import { FilterType } from "../../entity/FileFilter";
-import ExcludeFilter from "../../entity/FileFilter/ExcludeFilter";
+import { FilterType, MatchStyle } from "../../entity/FileFilter";
+import NoValueFilter from "../../entity/FileFilter/NoValueFilter";
 import FileSet from "../../entity/FileSet";
 import { CancellablePromise } from "../../entity/types";
 import { AnnotationService, FileService } from "../../services";
@@ -55,7 +55,7 @@ export function findChildNodes(params: FindChildNodesParams): CancellablePromise
             const hasNullValueFileQuery = fileService.hasMatchingFiles(
                 new FileSet({
                     fileService,
-                    filters: [...fileSet.filters, new ExcludeFilter(annotationNameAtDepth)],
+                    filters: [...fileSet.filters, new NoValueFilter(annotationNameAtDepth)],
                 })
             );
             activePromiseCancel = hasNullValueFileQuery.cancel;
@@ -64,7 +64,7 @@ export function findChildNodes(params: FindChildNodesParams): CancellablePromise
         }
 
         const isExcludeFilterApplied = fileSet.filters.some(
-            (filter) => filter.name === annotationNameAtDepth && filter.type === FilterType.EXCLUDE
+            (filter) => filter.name === annotationNameAtDepth && filter.type === FilterType.NO_VALUE
         );
         if (isExcludeFilterApplied) {
             // User does not want files with this annotation; don't return any non-null values.
@@ -76,9 +76,14 @@ export function findChildNodes(params: FindChildNodesParams): CancellablePromise
                 (filter) =>
                     filter.name === annotationNameAtDepth &&
                     !filter.value.toString().includes("RANGE") && // 'RANGE' filters are handled by the value fetching endpoint
-                    filter.type !== FilterType.ANY // 'Include' filters have a blank value and shouldn't be counted here
+                    filter.hasValue // "any value" filters have a blank value and shouldn't be counted here
             )
-            .map((filter) => filter.value);
+            // Filter values may be numbers (e.g. from a URL) while node values are strings
+            .map((filter) => String(filter.value));
+        const isRangeFilterApplied = fileSet.filters.some(
+            (filter) =>
+                filter.name === annotationNameAtDepth && String(filter.value).includes("RANGE")
+        );
 
         if (shouldShowNullGroups) {
             // Fetch all values under current node, ignoring past hierarchy
@@ -112,10 +117,12 @@ export function findChildNodes(params: FindChildNodesParams): CancellablePromise
         // If the annotation is in 'includeFilters' or if no filters are applied, we can use all the values
         let filteredValues = values;
         // If specific value filter(s) are selected for this annotation, we should only use the selected values
-        if (!isEmpty(userSelectedFiltersForCurrentAnnotation)) {
+        // unless a range is also applied, in which case values within the range are valid too
+        if (!isEmpty(userSelectedFiltersForCurrentAnnotation) && !isRangeFilterApplied) {
             const isFuzzyFilterApplied = fileSet.filters.some(
                 (filter) =>
-                    filter.name === annotationNameAtDepth && filter.type === FilterType.FUZZY
+                    filter.name === annotationNameAtDepth &&
+                    filter.matchStyle === MatchStyle.CONTAINS
             );
             if (isFuzzyFilterApplied) {
                 // Multiple search values may be committed for one annotation; keep
