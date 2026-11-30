@@ -276,7 +276,7 @@ export default class SearchParams {
      */
     public static decode(
         encodedURL: string,
-        columnResolver?: (prefix: string) => string | undefined
+        columnResolver?: (prefix: string) => string[]
     ): SearchParamsComponents {
         const params = new URLSearchParams(encodedURL.trim());
         if (params.getAll("url").length > 0) {
@@ -298,7 +298,7 @@ export default class SearchParams {
 
     private static decodeComplexParams(
         params: URLSearchParams,
-        columnResolver?: (prefix: string) => string | undefined
+        columnResolver?: (prefix: string) => string[]
     ): SearchParamsComponents {
         const unparsedSourceMetadata = params.get("sourceMetadata");
         const unparsedSourceProvenance = params.get("prov");

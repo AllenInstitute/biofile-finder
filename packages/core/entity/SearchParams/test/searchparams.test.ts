@@ -661,6 +661,7 @@ describe("SearchParams", () => {
         });
 
         it("decodes a legacy (non-prefix-shortened) URL even when a prefix resolver is passed in", () => {
+            // Arrange
             const columnPaths = [
                 ["Cell Line"],
                 ["Cas9"],
@@ -707,6 +708,49 @@ describe("SearchParams", () => {
             expect(
                 columns.forEach((fullName) => result.columns?.some((column) => column === fullName))
             );
+        });
+
+        it("keeps the original column plus newer matches when annotations were added after encoding", () => {
+            // Arrange
+            const originalColumnPaths = [["Cell Line"], ["Channel"], ["Gene"]];
+            const originalColumns = originalColumnPaths.map((path) => {
+                return {
+                    name: path.join("."),
+                    width: DEFAULT_COLUMN_WIDTH,
+                };
+            });
+            const newColumnPaths = [...originalColumnPaths, ["Channel color"]];
+
+            // encode against ["Channel"] -> prefix "ch~";
+            const columnPrefixes = ColumnCoder.buildPrefixesFromFullPaths(originalColumnPaths);
+            const components: SearchParamsComponents = {
+                ...EMPTY_QUERY_COMPONENTS,
+                columns: originalColumns,
+                hasUserSelectedColumns: true,
+            };
+
+            // decode against [["Channel"], ["ChannelColor"]] -> "ch~" is now ambiguous
+            const prefixResolver = ColumnCoder.createPrefixResolver(newColumnPaths);
+
+            // Act
+            const result = SearchParams.decode(
+                SearchParams.encode(components, undefined, columnPrefixes),
+                prefixResolver
+            );
+
+            // Assert
+            // There should now be more columns than we originally encoded
+            expect(result.columns?.length).to.be.greaterThan(originalColumns.length);
+            // original column still present
+            expect(result.columns).to.deep.include({
+                name: "Channel",
+                width: DEFAULT_COLUMN_WIDTH,
+            });
+            // new matching column also present
+            expect(result.columns).to.deep.include({
+                name: "Channel color",
+                width: DEFAULT_COLUMN_WIDTH,
+            });
         });
 
         it("Truncates columns when displaying every available annotation", () => {

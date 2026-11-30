@@ -1,3 +1,5 @@
+import { uniqBy } from "lodash";
+
 // Somewhat arbitrary default column width in pixels;
 // used as a fallback when calculating column widths based on content,
 // and as the default width when resetting column widths
@@ -61,14 +63,11 @@ export default class ColumnCoder {
         return candidateColumns.join(ColumnCoder.COLUMN_DELIMITER);
     }
 
-    public static decode(
-        encoded: string,
-        prefixResolver?: (prefix: string) => string | undefined
-    ): Column[] {
-        return encoded
+    public static decode(encoded: string, prefixResolver?: (prefix: string) => string[]): Column[] {
+        const columns = encoded
             .split(ColumnCoder.COLUMN_DELIMITER)
             .filter((unparsedColumn) => !!unparsedColumn)
-            .map((unparsedColumn) => {
+            .flatMap((unparsedColumn) => {
                 const [name, widthAsStr] = unparsedColumn.split(ColumnCoder.VALUE_DELIMITER);
                 const parsedWidth = parseFloat(widthAsStr);
                 // The column width was previously encoded as a number between 0 and 1 representing the percentage of available
@@ -82,9 +81,15 @@ export default class ColumnCoder {
                     parsedWidth <= 1
                         ? DEFAULT_COLUMN_WIDTH
                         : parsedWidth * ColumnCoder.COLUMN_VALUE_PRECISION;
-                const resolvedName = prefixResolver?.(name) ?? name;
-                return { name: resolvedName, width };
+                const nameMatches = prefixResolver?.(name) ?? [];
+                // If there are multiple matches, add columns for all of them
+                return (nameMatches.length ? nameMatches : [name]).map((resolved) => ({
+                    name: resolved,
+                    width,
+                }));
             });
+        // In case multiple prefixes resolve to the same column name, return only the first instance
+        return prefixResolver ? uniqBy(columns, "name") : columns;
     }
 
     /**
@@ -182,49 +187,68 @@ export default class ColumnCoder {
      * @param paths list of annotations' full paths (e..g, [["Cell line"], ["Well", "ID"]])
      * @returns a function that maps a column prefix back to a full annotation name
      */
-    public static createPrefixResolver(paths: string[][]): (prefix: string) => string | undefined {
-        const root = buildPathTree(paths);
+    public static createPrefixResolver(paths: string[][]): (prefix: string) => string[] {
         const fullNames = new Set(paths.map((path) => path.join(".")));
 
         const prefixResolver = (prefix: string) => {
             // not shortened; already a full name
-            if (fullNames.has(prefix)) return prefix;
+            if (fullNames.has(prefix)) return [prefix];
 
-            let current = root;
-            const nameSoFar: string[] = [];
-
-            for (const part of prefix.split(".")) {
-                let match: string | undefined;
-                if (current.children.has(part)) {
-                    // used full name
-                    match = part;
-                } else if (part.endsWith(PREFIX_MARKER)) {
-                    const trimmedPrefix = part.slice(0, -PREFIX_MARKER.length);
-                    const hits = trimmedPrefix
-                        ? [...current.children.keys()].filter((segment) => {
-                              return normalizeString(segment).startsWith(trimmedPrefix);
-                          })
-                        : [];
-                    if (hits.length === 1) match = hits[0];
-                    else if (hits.length > 1) {
-                        console.warn(
-                            `Cannot resolve prefix "${part}" to a single annotation. Found multiple potential matches: ${hits.join(", ")}`
+            const parts = prefix.split(".");
+            const matches = paths.filter((path) => {
+                return (
+                    path.length === parts.length &&
+                    parts.every((part, index) => {
+                        const segment = path[index];
+                        if (!part.endsWith(PREFIX_MARKER)) {
+                            return segment === part;
+                        }
+                        const shortened = normalizeString(part.slice(0, -PREFIX_MARKER.length));
+                        return (
+                            shortened.length > 0 && normalizeString(segment).startsWith(shortened)
                         );
-                        return undefined;
-                    }
-                }
+                    })
+                );
+            });
 
-                // Don't try to guess if ambiguous
-                if (match === undefined) {
-                    console.warn(`Failed to find an annotation matching prefix "${part}".`);
-                    return undefined;
-                }
-                nameSoFar.push(match);
-                current = current.children.get(match) as TreeNode;
-            }
-            return nameSoFar.join("."); // to do: Do we need to check if the node is a leaf? can a column be anything other than a leaf?
+            return [...new Set(matches.map((path) => path.join(".")))];
         };
 
         return prefixResolver;
+    }
+
+    /**
+     * Resolves columns whose names may be shortened (e.g. decoded from a URL).
+     * - `unresolved`: prefixes that don't match anything
+     * - `expanded`: prefixes that match more than one annotation (all matches are kept)
+     */
+    public static resolveColumns(
+        columns: Column[],
+        resolver: (prefix: string) => string[]
+    ): {
+        columns: Column[];
+        unresolved: string[];
+        expanded: { prefix: string; names: string[] }[];
+    } {
+        const unresolved: string[] = [];
+        const expanded: { prefix: string; names: string[] }[] = [];
+        const resolved = columns.flatMap((column) => {
+            const names = resolver(column.name);
+            if (!names.length) {
+                unresolved.push(column.name);
+                return [];
+            }
+            if (names.length > 1) expanded.push({ prefix: column.name, names });
+            // Keep the original object if there's one exact match,
+            // otherwise create columns for all matches
+            return names.length === 1 && names[0] === column.name
+                ? [column]
+                : names.map((name) => ({ ...column, name }));
+        });
+        return {
+            columns: uniqBy(resolved, "name"),
+            unresolved,
+            expanded: uniqBy(expanded, "prefix"),
+        };
     }
 }
