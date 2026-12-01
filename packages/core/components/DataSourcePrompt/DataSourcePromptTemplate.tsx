@@ -54,7 +54,7 @@ export default function DataSourcePromptTemplate(
                     [styles.filePromptSelectedInModal]: props.isModal && !!props.selectedFile,
                 })}
             >
-                {showCard && <h2 className={styles.cardTitle}>Loading files</h2>}
+                {showCard && <h2 className={styles.cardTitle}>Included files:</h2>}
                 <FilePrompt
                     className={styles.filePrompt}
                     onSelectFile={props.onSelectFile}
