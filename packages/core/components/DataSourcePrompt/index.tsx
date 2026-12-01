@@ -122,7 +122,7 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
     const [showProvenancePrompt, setShowProvenancePrompt] = React.useState(false);
     const prevShown = React.useRef({ metadata: false, provenance: false });
     // Suffixed like the FilePrompt parentIds, since the start screen and modal can both be mounted
-    const addButtonId = (kind: DescriptorKind) =>
+    const addButtonId = (kind: keyof typeof DESCRIPTOR_FILE_LABELS) =>
         `add-${kind}-descriptor-button-${props.isModal ? "modal" : "main"}`;
 
     // Closing a descriptor prompt removes the focused control, so hand focus back to the
