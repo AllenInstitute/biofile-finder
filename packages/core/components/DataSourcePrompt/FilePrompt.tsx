@@ -33,6 +33,11 @@ interface Props {
 const REMOVE_BUTTON_SELECTOR = "button";
 const URL_INPUT_SELECTOR = "input[type=text]";
 
+// Keyboard activation of a button produces a click with no pointer position (detail 0)
+export function isKeyboardClick(evt?: React.MouseEvent) {
+    return evt?.detail === 0;
+}
+
 function focusWithin(container: HTMLElement | null, selector: string) {
     container?.querySelector<HTMLElement>(selector)?.focus();
 }
@@ -48,17 +53,20 @@ export default function FilePrompt(props: Props) {
     const [shouldHaveFrontmatter, setShouldHaveFrontmatter] = React.useState(false);
     const containerRef = React.useRef<HTMLDivElement>(null);
     const hasMounted = React.useRef(false);
+    const restoreFocusOnRemove = React.useRef(true);
     const { onSelectFile } = props;
     const hasSelectedFile = !!props.selectedFile;
 
     // This component swaps its contents when a file is selected or removed, which
-    // would otherwise drop keyboard focus onto the body
+    // would otherwise drop keyboard focus onto the body. Mouse users don't need focus
+    // moved, and it would leave a focus ring on the field after they click remove.
     React.useEffect(() => {
         if (hasSelectedFile) {
             focusWithin(containerRef.current, REMOVE_BUTTON_SELECTOR);
-        } else if (hasMounted.current) {
+        } else if (hasMounted.current && restoreFocusOnRemove.current) {
             focusWithin(containerRef.current, URL_INPUT_SELECTOR);
         }
+        restoreFocusOnRemove.current = true;
         hasMounted.current = true;
     }, [hasSelectedFile]);
 
@@ -178,7 +186,10 @@ export default function FilePrompt(props: Props) {
                         className={styles.selectedFileButton}
                         iconName="Cancel"
                         label="Remove file"
-                        onClick={() => props.onSelectFile(undefined)}
+                        onClick={(evt) => {
+                            restoreFocusOnRemove.current = isKeyboardClick(evt);
+                            props.onSelectFile(undefined);
+                        }}
                     />
                 </div>
                 <div role="status">

@@ -20,7 +20,7 @@
     width: 100%;
 }
 
-@container (min-width: 400px) {
+@container (min-width: 500px) {
     .options.side-by-side {
         flex-direction: row;
         gap: 16px;
