@@ -275,7 +275,6 @@ function DescriptorFilePrompt(props: DescriptorFilePromptProps) {
     React.useEffect(() => {
         titleRef.current?.focus();
         // Only on mount; FilePrompt manages focus after that
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     return (
