@@ -196,20 +196,6 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
         },
     ];
 
-    const renderDescriptorPrompts = (hasSelectedFile: boolean) =>
-        descriptorPrompts
-            .filter((prompt) => prompt.show && !!prompt.selectedFile === hasSelectedFile)
-            .map((prompt) => (
-                <DescriptorFilePrompt
-                    isModal={props.isModal}
-                    key={prompt.kind}
-                    kind={prompt.kind}
-                    onClose={prompt.onClose}
-                    onSelectFile={prompt.onSelectFile}
-                    selectedFile={prompt.selectedFile}
-                />
-            ));
-
     return (
         <DataSourcePromptTemplate
             className={props.className}
@@ -223,8 +209,7 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
             title="Provide a metadata file"
         >
             {showDescriptorOptions && (
-                <>
-                    {renderDescriptorPrompts(true)}
+                <div className={styles.descriptorOptions}>
                     <div className={styles.advancedOptionsButtons}>
                         {!metadataSource && !provenanceSource && (
                             <p className={styles.advancedOptionsLabel}>
@@ -253,8 +238,22 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
                             />
                         )}
                     </div>
-                    {renderDescriptorPrompts(false)}
-                </>
+                    {/* One stable list, so choosing a file doesn't remount a prompt (which would reset
+                        its Markdown preview). Filled prompts are placed above the buttons and empty
+                        ones below with CSS `order`, so the DOM order differs from the visual order. */}
+                    {descriptorPrompts
+                        .filter((prompt) => prompt.show)
+                        .map((prompt) => (
+                            <DescriptorFilePrompt
+                                isModal={props.isModal}
+                                key={prompt.kind}
+                                kind={prompt.kind}
+                                onClose={prompt.onClose}
+                                onSelectFile={prompt.onSelectFile}
+                                selectedFile={prompt.selectedFile}
+                            />
+                        ))}
+                </div>
             )}
         </DataSourcePromptTemplate>
     );

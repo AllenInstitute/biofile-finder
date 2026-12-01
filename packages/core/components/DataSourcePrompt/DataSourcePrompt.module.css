@@ -6,7 +6,16 @@
     align-items: center;
 }
 
+.descriptor-options {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
 .advanced-options-empty {
+    order: 2;
     border: 1px solid var(--border-color);
     border-radius: var(--small-border-radius);
     padding: 24px;
@@ -45,6 +54,7 @@
 }
 
 .advanced-options-buttons {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
