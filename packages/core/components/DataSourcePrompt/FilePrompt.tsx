@@ -28,7 +28,7 @@ interface Props {
     selectedFile?: Source;
 }
 
-// Selectors for the controls focus is handed to when this component swaps its contents
+// Controls that receive focus after a file is selected or removed
 const REMOVE_BUTTON_SELECTOR = "button";
 const URL_INPUT_SELECTOR = "input[type=text]";
 
