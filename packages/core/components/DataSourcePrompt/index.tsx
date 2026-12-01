@@ -121,15 +121,18 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
     const [showMetadataPrompt, setShowMetadataPrompt] = React.useState(false);
     const [showProvenancePrompt, setShowProvenancePrompt] = React.useState(false);
     const prevShown = React.useRef({ metadata: false, provenance: false });
+    // Suffixed like the FilePrompt parentIds, since the start screen and modal can both be mounted
+    const addButtonId = (kind: DescriptorKind) =>
+        `add-${kind}-descriptor-button-${props.isModal ? "modal" : "main"}`;
 
     // Closing a descriptor prompt removes the focused control, so hand focus back to the
     // button that opened it
     React.useEffect(() => {
         const prev = prevShown.current;
         if (prev.metadata && !showMetadataPrompt) {
-            document.getElementById("add-metadata-descriptor-button")?.focus();
+            document.getElementById(addButtonId("metadata"))?.focus();
         } else if (prev.provenance && !showProvenancePrompt) {
-            document.getElementById("add-provenance-descriptor-button")?.focus();
+            document.getElementById(addButtonId("provenance"))?.focus();
         }
         prevShown.current = { metadata: showMetadataPrompt, provenance: showProvenancePrompt };
     }, [showMetadataPrompt, showProvenancePrompt]);
@@ -231,7 +234,7 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
                         {!showMetadataPrompt && (
                             <LinkLikeButton
                                 className={styles.advancedOptionsButton}
-                                id="add-metadata-descriptor-button"
+                                id={addButtonId("metadata")}
                                 onClick={() => setShowMetadataPrompt(true)}
                                 text="Add a column descriptor file"
                                 title="Select a file that describes your metadata columns"
@@ -243,7 +246,7 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
                         {!showProvenancePrompt && (
                             <LinkLikeButton
                                 className={styles.advancedOptionsButton}
-                                id="add-provenance-descriptor-button"
+                                id={addButtonId("provenance")}
                                 onClick={() => setShowProvenancePrompt(true)}
                                 text="Add a provenance descriptor file"
                                 title="Select a file that describes file and metadata relationships"
