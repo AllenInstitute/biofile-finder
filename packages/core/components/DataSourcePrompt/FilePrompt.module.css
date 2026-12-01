@@ -167,21 +167,22 @@
     min-width: 32px;
 }
 
-.url-form .enter-button:disabled {
-    background-color: var(--accent-dark);
-}
-
-.url-form .enter-button:not(:disabled) {
+.url-form .enter-button {
     background-color: var(--highlight-background-color);
 }
 
-.url-form .enter-button:not(:disabled) i {
+.url-form .enter-button i {
     color: var(--highlight-text-color);
 }
 
-.url-form .enter-button:not(:disabled):hover,
-.url-form .enter-button:not(:disabled):focus {
+.url-form .enter-button:hover,
+.url-form .enter-button:focus {
     background-color: var(--highlight-hover-background-color);
+}
+
+/* Last so the disabled look wins over hover/focus */
+.url-form .enter-button:disabled {
+    background-color: var(--accent-dark);
 }
 
 .url-form :is(input, input::placeholder) {
