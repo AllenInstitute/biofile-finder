@@ -21,13 +21,13 @@
 }
 
 @container (min-width: 400px) {
-    .options {
+    .options.side-by-side {
         flex-direction: row;
         gap: 16px;
     }
 
-    .options > .url-form,
-    .options > .dropzone {
+    .options.side-by-side > .url-form,
+    .options.side-by-side > .dropzone {
         flex: 1 1 0;
     }
 }

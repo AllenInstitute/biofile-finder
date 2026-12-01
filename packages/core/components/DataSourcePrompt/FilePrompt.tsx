@@ -26,6 +26,7 @@ interface Props {
     onSelectFile: (file?: Source) => void;
     parentId: string; // Distinguish between multiple file prompt elements
     selectedFile?: Source;
+    sideBySide?: boolean; // Place the URL field and dropzone in a row when there's room
 }
 
 // Controls that receive focus after a file is selected or removed
@@ -190,7 +191,7 @@ export default function FilePrompt(props: Props) {
 
     return (
         <div className={classNames(props.className, styles.actionsContainer)} ref={containerRef}>
-            <div className={styles.options}>
+            <div className={classNames(styles.options, { [styles.sideBySide]: props.sideBySide })}>
                 <form
                     className={styles.urlForm}
                     data-testid={`urlform-${props.parentId}`}
