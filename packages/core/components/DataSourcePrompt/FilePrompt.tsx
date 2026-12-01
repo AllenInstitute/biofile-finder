@@ -1,4 +1,4 @@
-import { Icon, TextField } from "@fluentui/react";
+import { Icon, ITextField, TextField } from "@fluentui/react";
 import classNames from "classnames";
 import { throttle } from "lodash";
 import * as React from "react";
@@ -42,6 +42,7 @@ function focusWithin(container: HTMLElement | null, selector: string) {
 export default function FilePrompt(props: Props) {
     const dispatch = useDispatch();
     const [dataSourceURL, setDataSourceURL] = React.useState("");
+    const urlInputRef = React.useRef<ITextField>(null);
     const [mdFrontmatter, setMdFrontmatter] = React.useState<ParsedFrontmatter>();
     const [shouldHaveFrontmatter, setShouldHaveFrontmatter] = React.useState(false);
     const containerRef = React.useRef<HTMLDivElement>(null);
@@ -137,7 +138,11 @@ export default function FilePrompt(props: Props) {
         ));
     }, [fileRejections]);
 
-    const clearURL = () => setDataSourceURL("");
+    // Clearing hides the clear button, which would drop keyboard focus, so move it to the field
+    const clearURL = () => {
+        setDataSourceURL("");
+        urlInputRef.current?.focus();
+    };
 
     const onEnterURL = throttle(
         (evt?: React.FormEvent) => {
@@ -209,6 +214,7 @@ export default function FilePrompt(props: Props) {
                             "aria-label": "Clear URL",
                         }}
                         ariaLabel="Data source URL"
+                        componentRef={urlInputRef}
                         onChange={(_, newValue) => setDataSourceURL(newValue || "")}
                         placeholder="Paste URL (i.e. S3, Azure, Google Sheets)..."
                         value={dataSourceURL}
