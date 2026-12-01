@@ -3,7 +3,7 @@ import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import DataSourcePromptTemplate from "./DataSourcePromptTemplate";
-import FilePrompt from "./FilePrompt";
+import FilePrompt, { isKeyboardClick } from "./FilePrompt";
 import { LinkLikeButton, TransparentIconButton } from "../Buttons";
 import { Source } from "../../entity/SearchParams";
 import { interaction, selection } from "../../state";
@@ -110,6 +110,11 @@ export default function DataSourcePrompt(props: Props) {
     );
 }
 
+// Suffixed like the FilePrompt parentIds, since the start screen and modal can both be mounted
+function getAddButtonId(kind: keyof typeof DESCRIPTOR_FILE_LABELS, isModal?: boolean) {
+    return `add-${kind}-descriptor-button-${isModal ? "modal" : "main"}`;
+}
+
 function DataSourcePromptDefault(props: PropsDefaultType) {
     const dispatch = useDispatch();
     const { metadataSource, setMetadataSource, provenanceSource, setProvenanceSource } = props;
@@ -120,6 +125,23 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
     const [dataSource, setDataSource] = React.useState<Source>();
     const [showMetadataPrompt, setShowMetadataPrompt] = React.useState(false);
     const [showProvenancePrompt, setShowProvenancePrompt] = React.useState(false);
+    const prevShown = React.useRef({ metadata: false, provenance: false });
+
+    const restoreFocusOnClose = React.useRef(true);
+
+    // Closing a descriptor prompt removes the focused control, so hand focus back to the
+    // button that opened it (keyboard only, so mouse users aren't left with a focus ring)
+    React.useEffect(() => {
+        const prev = prevShown.current;
+        if (!restoreFocusOnClose.current) {
+            restoreFocusOnClose.current = true;
+        } else if (prev.metadata && !showMetadataPrompt) {
+            document.getElementById(getAddButtonId("metadata", props.isModal))?.focus();
+        } else if (prev.provenance && !showProvenancePrompt) {
+            document.getElementById(getAddButtonId("provenance", props.isModal))?.focus();
+        }
+        prevShown.current = { metadata: showMetadataPrompt, provenance: showProvenancePrompt };
+    }, [props.isModal, showMetadataPrompt, showProvenancePrompt]);
 
     const onSubmit = () => {
         if (!dataSource) return;
@@ -163,10 +185,33 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
         showMetadataPrompt ||
         showProvenancePrompt;
 
+    const descriptorPrompts = [
+        {
+            kind: "metadata" as const,
+            onClose: (viaKeyboard: boolean) => {
+                restoreFocusOnClose.current = viaKeyboard;
+                setShowMetadataPrompt(false);
+            },
+            onSelectFile: setMetadataSource,
+            selectedFile: metadataSource,
+            show: showMetadataPrompt,
+        },
+        {
+            kind: "provenance" as const,
+            onClose: (viaKeyboard: boolean) => {
+                restoreFocusOnClose.current = viaKeyboard;
+                setShowProvenancePrompt(false);
+            },
+            onSelectFile: setProvenanceSource,
+            selectedFile: provenanceSource,
+            show: showProvenancePrompt,
+        },
+    ];
+
     return (
         <DataSourcePromptTemplate
             className={props.className}
-            description="Provide a metadata file (CSV, Parquet, or JSON) describing your dataset. Once loaded, it becomes a searchable data source that you can query, filter, and explore."
+            description="Provide a file (CSV, Parquet, or JSON) describing your dataset. Once loaded, it becomes a searchable data source that you can query, filter, and explore."
             isModal={props.isModal}
             onSubmit={onSubmit}
             onSelectFile={setDataSource}
@@ -176,45 +221,51 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
             title="Provide a metadata file"
         >
             {showDescriptorOptions && (
-                <>
+                <div className={styles.descriptorOptions}>
                     <div className={styles.advancedOptionsButtons}>
-                        <p>Describe columns with supplemental metadata (optional):</p>
+                        {!metadataSource && !provenanceSource && (
+                            <p className={styles.advancedOptionsLabel}>
+                                Describe columns with supplemental metadata (optional):
+                            </p>
+                        )}
                         {!showMetadataPrompt && (
                             <LinkLikeButton
                                 className={styles.advancedOptionsButton}
+                                id={getAddButtonId("metadata", props.isModal)}
                                 onClick={() => setShowMetadataPrompt(true)}
                                 text="Add a column descriptor file"
                                 title="Select a file that describes your metadata columns"
                             />
                         )}
+                        {!showMetadataPrompt && !showProvenancePrompt && (
+                            <span className={styles.advancedOptionsDivider} aria-hidden="true" />
+                        )}
                         {!showProvenancePrompt && (
                             <LinkLikeButton
                                 className={styles.advancedOptionsButton}
+                                id={getAddButtonId("provenance", props.isModal)}
                                 onClick={() => setShowProvenancePrompt(true)}
                                 text="Add a provenance descriptor file"
                                 title="Select a file that describes file and metadata relationships"
                             />
                         )}
                     </div>
-                    {showMetadataPrompt && (
-                        <DescriptorFilePrompt
-                            isModal={props.isModal}
-                            kind="metadata"
-                            onClose={() => setShowMetadataPrompt(false)}
-                            onSelectFile={setMetadataSource}
-                            selectedFile={metadataSource}
-                        />
-                    )}
-                    {showProvenancePrompt && (
-                        <DescriptorFilePrompt
-                            isModal={props.isModal}
-                            kind="provenance"
-                            onClose={() => setShowProvenancePrompt(false)}
-                            onSelectFile={setProvenanceSource}
-                            selectedFile={provenanceSource}
-                        />
-                    )}
-                </>
+                    {/* One stable list, so choosing a file doesn't remount a prompt (which would reset
+                        its Markdown preview). Filled prompts are placed above the buttons and empty
+                        ones below with CSS `order`, so the DOM order differs from the visual order. */}
+                    {descriptorPrompts
+                        .filter((prompt) => prompt.show)
+                        .map((prompt) => (
+                            <DescriptorFilePrompt
+                                isModal={props.isModal}
+                                key={prompt.kind}
+                                kind={prompt.kind}
+                                onClose={prompt.onClose}
+                                onSelectFile={prompt.onSelectFile}
+                                selectedFile={prompt.selectedFile}
+                            />
+                        ))}
+                </div>
             )}
         </DataSourcePromptTemplate>
     );
@@ -223,7 +274,7 @@ function DataSourcePromptDefault(props: PropsDefaultType) {
 interface DescriptorFilePromptProps {
     isModal?: boolean;
     kind: "metadata" | "provenance";
-    onClose: () => void;
+    onClose: (viaKeyboard: boolean) => void;
     onSelectFile: (file?: Source) => void;
     selectedFile?: Source;
 }
@@ -231,6 +282,15 @@ interface DescriptorFilePromptProps {
 function DescriptorFilePrompt(props: DescriptorFilePromptProps) {
     const { kind, onClose, onSelectFile, selectedFile } = props;
     const fileLabel = DESCRIPTOR_FILE_LABELS[kind];
+    const titleRef = React.useRef<HTMLHeadingElement>(null);
+
+    // Opening (or re-emptying) this prompt unmounts whatever had focus; start at the title
+    // rather than the URL field so the field isn't active by default
+    React.useEffect(() => {
+        titleRef.current?.focus();
+        // Only on mount; FilePrompt manages focus after that
+    }, []);
+
     return (
         <div
             className={classNames(
@@ -240,13 +300,16 @@ function DescriptorFilePrompt(props: DescriptorFilePromptProps) {
         >
             {!selectedFile && (
                 <div className={styles.advancedOptionsHeader}>
-                    <h4 className={styles.fullWidth}>{fileLabel}</h4>
+                    <h4 className={styles.fullWidth} ref={titleRef} tabIndex={-1}>
+                        {fileLabel}
+                    </h4>
                     <TransparentIconButton
                         className={styles.iconButton}
                         iconName="Cancel"
-                        onClick={() => {
+                        label={`Close ${fileLabel.toLowerCase()} prompt`}
+                        onClick={(evt) => {
                             onSelectFile(undefined);
-                            onClose();
+                            onClose(isKeyboardClick(evt));
                         }}
                     />
                 </div>
@@ -259,6 +322,7 @@ function DescriptorFilePrompt(props: DescriptorFilePromptProps) {
                     parentId={`file-prompt-${kind}-${props.isModal ? "modal" : "main"}`}
                     fileLabel={`${fileLabel}: `}
                     lightBackground={props.isModal}
+                    sideBySide
                 />
             </div>
         </div>
