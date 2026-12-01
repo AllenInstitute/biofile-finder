@@ -36,10 +36,6 @@
     outline: 2px solid var(--aqua);
 }
 
-.file-selection-error {
-    margin-top: 12px;
-}
-
 .dropzone {
     width: 100%;
     border: 1px dashed var(--border-color);
@@ -146,7 +142,7 @@
     color: var(--error-status-text-color);
     font-size: var(--s-paragraph-size);
     align-self: flex-start;
-    margin: 0 0 10px;
+    margin: 10px 0;
 }
 
 .url-form {
