@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect } from "chai";
 import * as React from "react";
 import { Provider } from "react-redux";
@@ -45,62 +45,195 @@ describe("<DataSourcePrompt />", () => {
         expect(loadButton?.hasAttribute("disabled")).to.be.false;
     });
 
-    it("can distinguish between all FilePrompt components when advanced options are open", () => {
+    it("only offers descriptor files after a primary file is selected", () => {
         const { store } = configureMockStore({ state: initialState, reducer });
-        const { getByText, getByTestId, getAllByText, getAllByRole } = render(
+        const { getByRole, getByTestId, queryByText } = render(
+            <Provider store={store}>
+                <DataSourcePrompt />
+            </Provider>
+        );
+        expect(queryByText(/Add a column descriptor file/)).to.be.null;
+        expect(queryByText(/Add a provenance descriptor file/)).to.be.null;
+
+        fireEvent.change(getByRole("textbox"), { target: { value: "testFile.csv" } });
+        fireEvent.submit(getByTestId("urlform-file-prompt-main"));
+
+        expect(queryByText(/Describe columns with supplemental metadata/)).to.exist;
+        expect(queryByText(/Add a column descriptor file/)).to.exist;
+        expect(queryByText(/Add a provenance descriptor file/)).to.exist;
+    });
+
+    it("keeps descriptor options visible when the primary file is removed", () => {
+        const { store } = configureMockStore({ state: initialState, reducer });
+        const { getByText, getByTestId, getAllByRole, queryByText } = render(
             <Provider store={store}>
                 <DataSourcePrompt />
             </Provider>
         );
 
-        // Expand advanced options
-        fireEvent.click(getByText(/Metadata descriptor file/));
-        fireEvent.click(getByText(/Provenance descriptor file/));
+        // Select the primary file, then add a provenance descriptor file
+        fireEvent.change(getAllByRole("textbox")[0], { target: { value: "primary.csv" } });
+        fireEvent.submit(getByTestId("urlform-file-prompt-main"));
+        fireEvent.click(getByText(/Add a provenance descriptor file/));
+        fireEvent.change(getAllByRole("textbox")[0], { target: { value: "provenance.csv" } });
+        fireEvent.submit(getByTestId("urlform-file-prompt-provenance-main"));
 
-        // Two separate prompts render
-        expect(getAllByText(/click to browse/).length).to.equal(3);
-        expect(getByTestId("urlform-file-prompt-main")).to.exist;
+        // Remove the primary file using the remove button within its own selected-file row
+        let primaryRow = getByText(/primary\.csv/, { selector: "p" }).parentElement;
+        while (primaryRow && within(primaryRow).queryAllByRole("button").length === 0) {
+            primaryRow = primaryRow.parentElement;
+        }
+        fireEvent.click(within(primaryRow as HTMLElement).getByRole("button"));
+
+        // Descriptor options and the already-selected descriptor file are still there
+        expect(queryByText(/Add a column descriptor file/)).to.exist;
+        expect(queryByText(/Provenance descriptor file:/)).to.exist;
+
+        // The primary file is required to load
+        const loadButton = getByText(/LOAD/).closest("button");
+        expect(loadButton?.hasAttribute("disabled")).to.be.true;
+    });
+
+    it("can distinguish between all FilePrompt components when descriptor files are added", () => {
+        const { store } = configureMockStore({ state: initialState, reducer });
+        const { getByText, getByTestId, getAllByText, getAllByRole, queryByTestId } = render(
+            <Provider store={store}>
+                <DataSourcePrompt />
+            </Provider>
+        );
+
+        // Select the primary file so descriptor options appear
+        fireEvent.change(getAllByRole("textbox")[0], { target: { value: "primary.csv" } });
+        fireEvent.submit(getByTestId("urlform-file-prompt-main"));
+
+        // Open both descriptor prompts
+        fireEvent.click(getByText(/Add a column descriptor file/));
+        fireEvent.click(getByText(/Add a provenance descriptor file/));
+
+        // Primary prompt is replaced by its selected file; the two descriptor prompts render
+        expect(getAllByText("browse").length).to.equal(2);
         expect(getByTestId("urlform-file-prompt-metadata-main")).to.exist;
         expect(getByTestId("urlform-file-prompt-provenance-main")).to.exist;
 
-        const urlForm = getAllByRole("textbox").at(1);
-        // Enter values in the second form
-        if (urlForm) {
-            // Existence check is necessary in order to fire event
-            fireEvent.change(urlForm, {
-                target: {
-                    value: "testFile.csv",
-                },
-            });
-            fireEvent.submit(urlForm);
+        // Select a column descriptor file
+        fireEvent.change(getAllByRole("textbox")[0], { target: { value: "testFile.csv" } });
+        fireEvent.submit(getByTestId("urlform-file-prompt-metadata-main"));
+
+        // Only the provenance prompt still renders
+        expect(getAllByText("browse").length).to.equal(1);
+        expect(queryByTestId("urlform-file-prompt-metadata-main")).to.be.null;
+        expect(getByTestId("urlform-file-prompt-provenance-main")).to.exist;
+    });
+
+    it("links to the user guide in a new tab", () => {
+        const { store } = configureMockStore({ state: initialState, reducer });
+        const { getByText } = render(
+            <Provider store={store}>
+                <DataSourcePrompt />
+            </Provider>
+        );
+        const link = getByText("Read full guidance").closest("a");
+        expect(link?.getAttribute("href")).to.equal(
+            "https://bff.allencell.org/user-guide/getting-started/creating-a-metadata-file"
+        );
+        expect(link?.getAttribute("target")).to.equal("_blank");
+    });
+
+    describe("accessibility", () => {
+        function renderWithPrimaryFile() {
+            const { store } = configureMockStore({ state: initialState, reducer });
+            const utils = render(
+                <Provider store={store}>
+                    <DataSourcePrompt />
+                </Provider>
+            );
+            fireEvent.change(utils.getByRole("textbox"), { target: { value: "primary.csv" } });
+            fireEvent.submit(utils.getByTestId("urlform-file-prompt-main"));
+            return utils;
         }
 
-        // Only the first prompt still renders
-        expect(getAllByText(/click to browse/).length).to.equal(2);
-        expect(getByTestId("urlform-file-prompt-main")).to.exist;
-        expect(getByTestId("urlform-file-prompt-provenance-main")).to.exist;
-        expect(() => getByTestId("urlform-file-prompt-metadata-main")).to.throw;
-    });
+        it("labels the dropzone, URL field and clear button", () => {
+            const { store } = configureMockStore({ state: initialState });
+            const { getByRole, getByTestId } = render(
+                <Provider store={store}>
+                    <DataSourcePrompt />
+                </Provider>
+            );
 
-    it("hides the advanced guidance info by default", () => {
-        const { store } = configureMockStore({ state: initialState, reducer });
-        const { getByText } = render(
-            <Provider store={store}>
-                <DataSourcePrompt />
-            </Provider>
-        );
-        expect(() => getByText(/Advanced/)).to.throw;
-    });
+            expect(getByRole("textbox", { name: "Data source URL" })).to.exist;
+            expect(getByTestId("dropzone").getAttribute("role")).to.equal("button");
+            expect(getByTestId("dropzone").getAttribute("aria-label")).to.contain("Browse");
 
-    it("shows the advanced guidance info when expanded", () => {
-        const { store } = configureMockStore({ state: initialState, reducer });
-        const { getByText } = render(
-            <Provider store={store}>
-                <DataSourcePrompt />
-            </Provider>
-        );
-        const expandInfoButton = getByText("Show more");
-        fireEvent.click(expandInfoButton);
-        expect(getByText(/Advanced/)).to.exist;
+            fireEvent.change(getByRole("textbox"), { target: { value: "a.csv" } });
+            expect(getByRole("button", { name: "Clear URL" })).to.exist;
+        });
+
+        it("clears the URL from the keyboard", () => {
+            const { store } = configureMockStore({ state: initialState });
+            const { getByRole } = render(
+                <Provider store={store}>
+                    <DataSourcePrompt />
+                </Provider>
+            );
+            fireEvent.change(getByRole("textbox"), { target: { value: "a.csv" } });
+
+            fireEvent.keyDown(getByRole("button", { name: "Clear URL" }), { key: "Enter" });
+
+            expect(screen.getByRole<HTMLInputElement>("textbox").value).to.equal("");
+        });
+
+        it("moves focus to the remove button once a file is selected, then back to the URL field", () => {
+            const { getByRole } = renderWithPrimaryFile();
+
+            const removeButton = getByRole("button", { name: "Remove file" });
+            expect(document.activeElement).to.equal(removeButton);
+
+            fireEvent.click(removeButton);
+
+            expect(document.activeElement).to.equal(
+                getByRole("textbox", { name: "Data source URL" })
+            );
+        });
+
+        it("focuses the title of a descriptor prompt when opened, not its URL field", () => {
+            const { getByText, getByRole } = renderWithPrimaryFile();
+
+            fireEvent.click(getByText(/Add a column descriptor file/));
+
+            const title = getByRole("heading", { name: "Column descriptor file" });
+            expect(document.activeElement).to.equal(title);
+        });
+
+        it("returns focus to the opening button when a descriptor prompt is closed", () => {
+            const { getByText, getByRole } = renderWithPrimaryFile();
+            fireEvent.click(getByText(/Add a column descriptor file/));
+
+            fireEvent.click(getByRole("button", { name: /Close column descriptor file prompt/i }));
+
+            expect(document.activeElement).to.equal(
+                getByText(/Add a column descriptor file/).closest("button")
+            );
+        });
+
+        it("announces file rejection errors", async () => {
+            const { store } = configureMockStore({ state: initialState });
+            const { findByRole, getByTestId } = render(
+                <Provider store={store}>
+                    <DataSourcePrompt />
+                </Provider>
+            );
+            const file = { name: "test.png", type: "image/png" };
+
+            fireEvent.drop(getByTestId("dropzone"), {
+                dataTransfer: {
+                    files: [file],
+                    items: [{ kind: "file", type: file.type, getAsFile: () => file }],
+                    types: ["Files"],
+                },
+            });
+
+            const alert = await findByRole("alert");
+            expect(alert.textContent).to.contain("Invalid file type");
+        });
     });
 });
