@@ -162,10 +162,15 @@ const receiveAnnotationsLogic = createLogic({
             dispatch(interaction.actions.processWarning("resolveColumnsWarning", columnsWarning));
         }
         if (expandedColumns.length > 0) {
+            const quantityString = formatQuantityString(
+                expandedColumns.length,
+                "column",
+                "columns"
+            );
             const details = expandedColumns
                 .map(({ prefix, names }) => `"${prefix}" matches ${names.join(", ")}`)
                 .join("; ");
-            const expandedColumnsInfo = `Some columns parsed from the URL could correspond to multiple fields, 
+            const expandedColumnsInfo = `${quantityString} parsed from the URL could correspond to multiple fields, 
                 so all potential matches were included: ${details}.`;
             dispatch(interaction.actions.processInfo("expandedColumnsInfo", expandedColumnsInfo));
         }
