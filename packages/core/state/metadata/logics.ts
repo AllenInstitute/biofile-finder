@@ -22,14 +22,15 @@ import {
 } from "./actions";
 import * as metadataSelectors from "./selectors";
 import { interaction, metadata, ReduxLogicDeps, selection } from "..";
-import { Column } from "../selection/actions";
 import Annotation, { AnnotationResponseMms } from "../../entity/Annotation";
 import AnnotationName from "../../entity/Annotation/AnnotationName";
 import { AnnotationType, AnnotationTypeIdMap } from "../../entity/AnnotationFormatter";
 import FileFilter from "../../entity/FileFilter";
 import FileSort, { SortOrder } from "../../entity/FileSort";
 import { DEFAULT_COLUMN_WIDTH } from "../../entity/SearchParams";
+import ColumnCoder, { Column } from "../../entity/SearchParams/ColumnCoder";
 import HttpAnnotationService from "../../services/AnnotationService/HttpAnnotationService";
+import { formatQuantityString } from "../../util/strings";
 
 /**
  * Interceptor responsible for turning REQUEST_ANNOTATIONS action into a network call for available annotations. Outputs
@@ -91,7 +92,7 @@ const receiveAnnotationsLogic = createLogic({
         );
         const annotationService = interaction.selectors.getAnnotationService(deps.getState());
         const currentSortColumn = selection.selectors.getSortColumn(deps.getState());
-        const currentColumns = selection.selectors.getColumns(deps.getState());
+        const storedColumns = selection.selectors.getColumns(deps.getState());
         const hasUserSelectedColumns = selection.selectors.getHasUserSelectedColumns(
             deps.getState()
         );
@@ -139,6 +140,41 @@ const receiveAnnotationsLogic = createLogic({
             displayableAnnotations.map((annotation) => annotation.name)
         );
 
+        // Decoded columns may be shortened into prefixes (e.g., Well.Dose -> we~.do~)
+        // Expand them back into full annotation names before they get used anywhere
+        const resolveColumnPrefixFn = ColumnCoder.createPrefixResolver(
+            displayableAnnotations.map((annotation) => annotation.path)
+        );
+
+        const {
+            columns: currentColumns,
+            unresolved: columnsNotFound,
+            expanded: expandedColumns,
+        } = ColumnCoder.resolveColumns(storedColumns, resolveColumnPrefixFn);
+        if (columnsNotFound.length > 0) {
+            const quantityString = formatQuantityString(
+                columnsNotFound.length,
+                "column",
+                "columns"
+            );
+            const columnsWarning = `Unable to match ${quantityString} from the URL to any column name. 
+                Dropping the following from display: ${columnsNotFound.join(", ")}`;
+            dispatch(interaction.actions.processWarning("resolveColumnsWarning", columnsWarning));
+        }
+        if (expandedColumns.length > 0) {
+            const quantityString = formatQuantityString(
+                expandedColumns.length,
+                "column",
+                "columns"
+            );
+            const details = expandedColumns
+                .map(({ prefix, names }) => `"${prefix}" matches ${names.join(", ")}`)
+                .join("; ");
+            const expandedColumnsInfo = `${quantityString} parsed from the URL could correspond to multiple fields, 
+                so all potential matches were included: ${details}.`;
+            dispatch(interaction.actions.processInfo("expandedColumnsInfo", expandedColumnsInfo));
+        }
+
         // Respect the user's selection; only drop columns unavailable in this data source.
         const validUserSelectedColumns = currentColumns.filter((column) =>
             displayableAnnotationNames.has(column.name)
@@ -151,7 +187,7 @@ const receiveAnnotationsLogic = createLogic({
             validUserSelectedColumns.length &&
             !hasSelectedEveryAnnotation
         ) {
-            if (!isEqual(validUserSelectedColumns, currentColumns)) {
+            if (!isEqual(validUserSelectedColumns, storedColumns)) {
                 dispatch(selection.actions.setColumns(validUserSelectedColumns));
             }
             done();
@@ -205,7 +241,7 @@ const receiveAnnotationsLogic = createLogic({
             });
 
         // Only dispatch if at least one column actually changed
-        if (!isEqual(columns, currentColumns)) {
+        if (!isEqual(columns, storedColumns)) {
             dispatch(selection.actions.setColumns(columns));
         }
 
