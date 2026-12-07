@@ -1,15 +1,24 @@
 .root {
-    --max-width: 640px;
+    --max-width: 800px;
     --min-width: 80%;
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 
+.descriptor-options {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
 .advanced-options-empty {
+    order: 2;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 30px;
+    border-radius: var(--small-border-radius);
+    padding: 24px;
 }
 
 .advanced-options-filled {
@@ -24,22 +33,33 @@
     display: flex;
 }
 
+.advanced-options-label {
+    flex-basis: 100%;
+    font-size: var(--s-paragraph-size);
+    font-weight: 300;
+    margin: 0 0 4px;
+}
+
 .advanced-options-button {
-    padding: 0 8px;
+    /* Fit the 34px button's layout height to its text, keeping the full click target */
+    margin: -5px 0;
+    padding: 0;
+}
+
+.advanced-options-divider {
+    align-self: stretch;
+    background-color: var(--border-color);
+    margin: 4px 12px;
+    width: 1px;
 }
 
 .advanced-options-buttons {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     align-content: center;
     align-self: flex-start;
-}
-
-.divider {
-    background-color: var(--border-color) !important;
-    border: none;
-    height: 1px !important;
 }
 
 .file-prompt-wrapper, .file-prompt-outer-wrapper {
@@ -49,10 +69,32 @@
 }
 
 .file-prompt-outer-wrapper {
+    --selected-file-gap: 0;
+    gap: 20px;
     width: 100%;
     margin-bottom: 32px;
     min-width: var(--min-width);
     max-width: var(--max-width);
+}
+
+.file-prompt-outer-wrapper .load-button-container {
+    margin-top: 0;
+}
+
+.file-prompt-selected-in-modal {
+    margin-top: 20px;
+}
+
+.file-prompt-card {
+    align-items: flex-start;
+    background-color: var(--primary-dark);
+    border-radius: var(--small-border-radius);
+    box-sizing: border-box;
+    padding: 24px;
+}
+
+.card-title {
+    margin: 0 0 4px;
 }
 
 .file-prompt {
@@ -70,11 +112,6 @@
     max-width: none;
 }
 
-.guidance {
-    align-self: flex-start;
-    width: 100%;
-}
-
 .icon-button {
     top: -6px;
 }
@@ -90,56 +127,8 @@
     width: 100%;
 }
 
-.link-like-button {
-    background: none;
-    color: var(--highlight-background-color);
-    border: none;
-    font-size: small;
-    padding: 0;
-}
-
-.link-like-button span {
-    font-weight: unset;
-    margin: 0;
-}
-
-.link-like-button:hover, .link-like-button:focus {
-    background-color: unset;
-    color: var(--highlight-hover-background-color);
-}
-
-.left-align {
-    justify-content: left;
-}
-
-.table-example, .full-width {
+.full-width {
     width: 100%;
-}
-
-.table-example > thead {
-    background-color: var(--primary-background-color);
-}
-
-.table-example.dark-header > thead {
-    background-color: var(--accent-dark);
-}
-
-.table-example tr > :is(th) {
-    font-weight: 600 !important;
-    text-align: left;
-}
-
-.table-example, .table-example tr > :is(th, td) {
-    border: 1px solid var(--border-color);
-    border-collapse: collapse;
-}
-
-.table-example tr > :is(th, td) {
-    padding: 8px;
-}
-
-.light-border.table-example, .light-border.table-example tr > :is(th, td) {
-    border: 1px solid var(--border-color);
 }
 
 .title {
@@ -148,9 +137,6 @@
 
 .datasource-subhead {
     margin-bottom: 13px !important;
-    text-align: left;
-    max-width: var(--max-width);
-    min-width: var(--min-width);
 }
 
 .text {
@@ -160,30 +146,9 @@
     white-space: pre-line;
 }
 
-.title, .details, .warning > p {
+.title, .warning > p {
     padding: 2px 0;
     line-height: 1.5;
-}
-
-.details, .details-list {
-    margin-bottom: 0;
-    margin-top: 0;
-}
-
-.details-list {
-    margin: 0;
-    padding-left: 16px;
-    line-height: 1.5;
-}
-
-h4.subheader {
-    line-height: 26px;
-    margin: 16px 0 12px;
-}
-
-h4.details {
-    font-size: 14px;
-    margin-top: 5px;
 }
 
 .hidden {
@@ -198,6 +163,14 @@ h4.details {
     text-align: center;
 }
 
+.title, .datasource-subhead {
+    box-sizing: border-box;
+    max-width: var(--max-width);
+    min-width: var(--min-width);
+    text-align: left;
+    width: 100%;
+}
+
 .warning {
     background-color: var(--error-background-color);
     border-radius: 4px;
@@ -209,4 +182,18 @@ h4.details {
 .warning > h4 {
     margin: 0 0 4px 0;
     padding: 0;
+}
+
+.guidance-link {
+    color: var(--aqua);
+}
+
+.guidance-link:hover {
+    color: var(--bright-aqua);
+    text-decoration: underline;
+}
+
+/* Focused programmatically when the prompt opens; not interactive, so no focus ring */
+.advanced-options-header > h4:focus {
+    outline: none;
 }
