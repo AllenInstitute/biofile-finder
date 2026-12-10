@@ -17,10 +17,11 @@ export const OTHER_RESOURCES_CONTENT: Page[] = [
                         <h3>Public vs private</h3>
                         <p>
                             BFF works with both public and private data by using the access that
-                            already exists. Whether access is granted through a private network,
-                            VPN, or storage credentials, BFF operates within those permissions
-                            rather than introducing a separate authentication or authorization
-                            layer. The only requirement is that{" "}
+                            already exists. BFF loads files with ordinary browser requests, so it
+                            can read anything your browser can already reach. It does not accept
+                            storage credentials (such as an S3 access key and secret key) or sign
+                            requests, and it does not introduce a separate authentication or
+                            authorization layer. BFF does require that{" "}
                             <Link
                                 to={userGuidePath(
                                     GroupSlug.OtherResources,
@@ -30,6 +31,27 @@ export const OTHER_RESOURCES_CONTENT: Page[] = [
                                 CORS permissions
                             </Link>{" "}
                             are configured on the bucket so the browser can access the files.
+                        </p>
+                        <h4>Private buckets</h4>
+                        <ul>
+                            <li>
+                                <strong>Presigned URL</strong> — Generate a time-limited URL that
+                                carries the access itself and open that in BFF. Your keys are never
+                                entered into BFF. For example, with the AWS CLI:{" "}
+                                <code>
+                                    aws s3 presign s3://my-bucket/metadata.csv --expires-in 3600
+                                </code>
+                            </li>
+                            <li>
+                                <strong>Private network or VPN</strong> — If the bucket is only
+                                reachable from a private network, BFF works as long as your browser
+                                is on that network.
+                            </li>
+                        </ul>
+                        <p>
+                            A presigned URL only grants access to that one file. Files referenced
+                            inside your metadata (for example images) need their own access, and any
+                            tool you open them with must handle its own authentication.
                         </p>
                     </>
                 ),
