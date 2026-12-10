@@ -42,8 +42,11 @@ describe("FileFilter", () => {
     });
 
     describe("appliesToEachGroup", () => {
-        it("is true only for ALL filters", () => {
+        it("is true only for ALL and FUZZY_ALL filters", () => {
             expect(new FileFilter("A", "x", FilterType.ALL).appliesToEachGroup).to.equal(true);
+            expect(new FileFilter("A", "x", FilterType.FUZZY_ALL).appliesToEachGroup).to.equal(
+                true
+            );
             expect(new FileFilter("A", "x").appliesToEachGroup).to.equal(false);
             expect(new FuzzyFilter("A", "x").appliesToEachGroup).to.equal(false);
             expect(new NoValueFilter("A").appliesToEachGroup).to.equal(false);

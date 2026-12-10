@@ -429,7 +429,7 @@ export default class SearchParams {
 
         const hasQueryElements = groupByQueryString || filterQueryString || sortQueryString;
         const imports = "import pandas as pd\n\n";
-        const comment = hasQueryElements ? "#Query on dataframe df" : "#No options selected";
+        const comment = hasQueryElements ? "# Query on dataframe df" : "# No options selected";
         const unsupportedComment = unsupportedFilterNames.size
             ? `\n# Not exported (values with quotes aren't supported in "all values" filters on): ${[
                   ...unsupportedFilterNames,
@@ -455,9 +455,12 @@ export default class SearchParams {
     private static convertAllOfFilterToPython(filter: FileFilter) {
         const value = String(filter.value);
         if (/['"]/.test(value) || value.includes("RANGE")) return;
-        // The query text is itself written inside a Python string, so backslashes are doubled
+        // The query text is itself written inside a Python string (`.query('...')`), so
+        // backslashes are doubled once for that outer layer
         const toSource = (text: string) => text.replace(/\\/g, "\\\\");
         if (filter.matchStyle === MatchStyle.CONTAINS) {
+            // The value is also a (non-raw) string literal inside the query text, so it needs
+            // its own layer of escaping: e.g. `C:\temp` -> `C:\\temp` (inner) -> `C:\\\\temp` (outer)
             return `\`${filter.name}\`.str.contains("${toSource(
                 toSource(value)
             )}", case=False, regex=False, na=False)`;
