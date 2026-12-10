@@ -48,7 +48,11 @@ export default function DatasetRow(props: DatasetRowProps) {
                     iconName="Upload"
                     title="Load dataset"
                     text="LOAD"
-                    onClick={() => props.onLoadDataset(dataset)}
+                    onClick={(e) => {
+                        // Prevent the click from propagating to the row, which would show the details
+                        e.stopPropagation();
+                        props.onLoadDataset(dataset);
+                    }}
                 />
             </div>
         </div>
