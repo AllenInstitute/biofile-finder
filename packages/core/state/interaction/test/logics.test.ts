@@ -2,7 +2,7 @@ import { expect } from "chai";
 import { get as _get, noop } from "lodash";
 import { createSandbox } from "sinon";
 
-import { initialState, interaction, reduxLogics } from "../..";
+import { initialState, interaction, reduxLogics, selection } from "../..";
 import {
     cancelFileDownload,
     deleteMetadata,
@@ -1115,6 +1115,56 @@ describe("Interaction logics", () => {
                     },
                 })
             ).to.equal(true);
+        });
+    });
+
+    describe("initializeApp", () => {
+        const sandbox = createSandbox();
+        const originalWindow = (global as any).window;
+        const search = "?group=Gene&source=%7B%22name%22%3A%22a.csv%22%7D";
+
+        beforeEach(() => {
+            sandbox.stub(HttpFileService.prototype, "isNetworkAccessible").resolves(false);
+        });
+
+        afterEach(() => {
+            sandbox.restore();
+            (global as any).window = originalWindow;
+        });
+
+        const initializeApp = async (currentEncodedUrl: string, selectedQuery?: string) => {
+            // Arrange
+            (global as any).window = { ...originalWindow, location: { search } };
+            sandbox.stub(selection.selectors, "getEncodedSearchParams").returns(currentEncodedUrl);
+            const { actions, store, logicMiddleware } = configureMockStore({
+                state: mergeState(initialState, {
+                    interaction: { isOnWeb: true },
+                    selection: {
+                        queries: [{ name: "Saved", parts: { sources: [{ name: "a.csv" }] } }],
+                        selectedQuery,
+                    },
+                } as any),
+                logics: interactionLogics,
+            });
+
+            // Act
+            store.dispatch(interaction.actions.initializeApp({ environment: "TEST" }));
+            await logicMiddleware.whenComplete();
+
+            // Assert happens downstream
+            return actions.list.filter((a: any) => a.type === selection.actions.ADD_QUERY);
+        };
+
+        it("does not add a query when the URL already matches the selected query", async () => {
+            expect(await initializeApp(search.slice(1), "Saved")).to.be.empty;
+        });
+
+        it("adds the query when the URL differs from the selected query", async () => {
+            expect(await initializeApp("group=Other", "Saved")).to.have.length(1);
+        });
+
+        it("adds the query when no query is selected", async () => {
+            expect(await initializeApp(search.slice(1), undefined)).to.have.length(1);
         });
     });
 
