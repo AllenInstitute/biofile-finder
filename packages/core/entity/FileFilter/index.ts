@@ -98,6 +98,12 @@ export default class FileFilter {
 
         const clauses: string[] = [];
         for (const [root, group] of byRoot) {
+            // Filters on a field nested inside an array of objects (ex. "Well" -> "Dose" -> "Unit"):
+            // - correlatable: ANY-style filters that must all be satisfied by the SAME array element
+            //   (ex. Dose.Unit = "mg" and Dose.Amount = 5 on one well, not on two different wells)
+            // - correlatedAllOf: ALL-style filters that each need some element satisfying the value
+            //   (and the sibling filters above), but not necessarily the same element as one another
+            // - independent: everything else, matched without regard to which element it came from
             const correlatable: FileFilter[] = [];
             const correlatedAllOf: FileFilter[] = [];
             const independent: FileFilter[] = [];
