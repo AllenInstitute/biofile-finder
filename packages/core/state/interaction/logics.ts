@@ -870,11 +870,9 @@ const setIsSmallScreen = createLogic({
  */
 const copyFilesLogic = createLogic({
     async process({ action, getState }: ReduxLogicDeps, dispatch, done) {
+        const { fileDetails, username, onSuccess, onFailure } = (action as CopyFilesAction).payload;
         try {
             const httpFileService = interactionSelectors.getHttpFileService(getState());
-            const username = interactionSelectors.getUserName(getState());
-
-            const fileDetails = (action as CopyFilesAction).payload.fileDetails;
 
             // Map file IDs to file names for easy lookup
             const fileIdToNameMap = Object.fromEntries(
@@ -885,7 +883,7 @@ const copyFilesLogic = createLogic({
             const fileIds = fileDetails.map((file) => file.id);
 
             const response = await httpFileService.cacheFiles(fileIds, username);
-            const cacheStatuses = response.cacheFileStatuses;
+            const { cacheFileStatuses: cacheStatuses, jobId } = response;
 
             // Check if the response is empty.
             if (!cacheStatuses || Object.keys(cacheStatuses).length === 0) {
@@ -895,6 +893,7 @@ const copyFilesLogic = createLogic({
                         "No files were processed. Please check the request or try again."
                     )
                 );
+                onFailure?.();
                 return;
             }
 
@@ -958,14 +957,12 @@ const copyFilesLogic = createLogic({
                     )
                 );
             });
+            onSuccess?.(jobId);
         } catch (err) {
+            const errorMessage = `Failed to cache files, details: ${(err as Error).message}.`;
+            onFailure?.();
             // Service call itself fails
-            dispatch(
-                interaction.actions.processError(
-                    "moveFilesFailure",
-                    `Failed to cache files, details: ${(err as Error).message}.`
-                )
-            );
+            dispatch(interaction.actions.processError("moveFilesFailure", errorMessage));
         } finally {
             done();
         }

@@ -114,7 +114,7 @@ export default (folderFilters?: FileFilter[], onDismiss?: () => void) => {
                         );
                     },
                 },
-                ...(isQueryingAicsFms && !isOnWeb
+                ...(isQueryingAicsFms
                     ? [
                           {
                               key: "copy-to-cache",

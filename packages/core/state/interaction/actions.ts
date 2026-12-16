@@ -862,14 +862,26 @@ export interface CopyFilesAction {
     type: string;
     payload: {
         fileDetails: FileDetail[];
+        username?: string;
+        onSuccess?: (jobId: string) => void;
+        onFailure?: () => void;
     };
 }
 
-export function copyFiles(fileDetails: FileDetail[]): CopyFilesAction {
+export function copyFiles(
+    fileDetails: FileDetail[],
+    username?: string,
+    callbacks?: {
+        onSuccess?: (jobId: string) => void;
+        onFailure?: () => void;
+    }
+): CopyFilesAction {
     return {
         type: COPY_FILES,
         payload: {
             fileDetails,
+            username,
+            ...callbacks,
         },
     };
 }
