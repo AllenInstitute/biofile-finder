@@ -5,7 +5,7 @@ import * as React from "react";
 import { Provider } from "react-redux";
 import { createSandbox } from "sinon";
 
-import useUserValidation, { UserValidation } from "../useUserValidation";
+import useUserValidation, { UserValidation } from "..";
 import { initialState, interaction } from "../../../state";
 import { configureMockStore } from "../../../util/redux-utils";
 

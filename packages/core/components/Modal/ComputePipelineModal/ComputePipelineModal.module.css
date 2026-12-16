@@ -160,7 +160,7 @@
     gap: 4px;
 }
 
-.param-label {
+.param-label, .text-field label {
     font-size: var(--l-paragraph-size);
     font-weight: 600;
     color: var(--primary-text-color);
@@ -179,6 +179,18 @@
 .text-field input {
     background-color: var(--secondary-background-color) !important;
     color: var(--secondary-text-color) !important;
+}
+
+.text-field  > div > div:hover {
+    border: 1px solid var(--accent-dark);
+}
+
+.text-field > div > div::after {
+    border: 1px solid var(--aqua);
+}
+
+.text-field label::after {
+    color: var(--primary-text-color);
 }
 
 /* ===================== ADVANCED OPTIONS ===================== */

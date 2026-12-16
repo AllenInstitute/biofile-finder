@@ -23,6 +23,7 @@
     margin-bottom: 1em;
 }
 
+/* ===================== FILE TABLE ===================== */
 .table-container {
     width: 100%;
     margin-bottom: 0;
@@ -135,33 +136,27 @@
     text-align: right;
 }
 
-.fileName {
+/* ===================== RESPONSIVE FILE NAME ===================== */
+.file-name {
     width: 100%;
     display: flex;
     white-space: nowrap;
     overflow: hidden;
 }
 
-.fileNameBase {
+.file-name-base {
     flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.fileNameExtension {
+.file-name-extension {
     flex-shrink: 0;
     margin-left: 0;
 }
 
-.success-banner {
-    margin-top: 16px;
-    padding: 16px 20px;
-    border-radius: 8px;
-    background: rgba(0, 200, 0, 0.08);
-    border: 1px solid rgba(0, 200, 0, 0.3);
-}
-
+/* ===================== SUCCESS STATUS ===================== */
 .success-title {
     font-size: var(--l-paragraph-size);
     font-weight: 700;
@@ -180,14 +175,38 @@
     color: var(--secondary-text-color);
 }
 
-.text-field {
+/* ===================== USER ID INPUT ===================== */
+.error {
+    font-size: var(--s-paragraph-size);
+    color: var(--error-status-text-color);
+}
+
+.input-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     margin-bottom: var(--margin);
 }
 
-.error-banner {
-    margin-top: 16px;
-    padding: 12px 16px;
-    border-radius: 8px;
-    background: rgba(255, 0, 0, 0.08);
-    border: 1px solid rgba(255, 0, 0, 0.25);
+.text-field input {
+    background-color: var(--secondary-background-color);
+    color: var(--secondary-text-color);
+}
+
+.text-field  > div > div:hover {
+    border: 1px solid var(--accent-dark);
+}
+
+.text-field > div > div::after {
+    border: 1px solid var(--aqua);
+}
+
+.text-field label {
+    font-size: var(--l-paragraph-size);
+    font-weight: 600;
+    color: var(--primary-text-color);
+}
+
+.text-field label::after {
+    color: var(--primary-text-color);
 }

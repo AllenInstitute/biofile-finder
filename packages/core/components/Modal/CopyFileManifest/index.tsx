@@ -1,4 +1,4 @@
-import { Icon } from "@fluentui/react";
+import { Icon, TextField } from "@fluentui/react";
 import filesize from "filesize";
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -7,11 +7,10 @@ import { ModalProps } from "..";
 import BaseModal from "../BaseModal";
 import { PrimaryButton, SecondaryButton } from "../../Buttons";
 import StatusMessageCard from "../../StatusMessageCard";
-import UserValidationField from "../../UserValidationField";
-import useUserValidation from "../../UserValidationField/useUserValidation";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import FileDetail from "../../../entity/FileDetail";
 import FileSelection from "../../../entity/FileSelection";
+import useUserValidation from "../../../hooks/useUserValidation";
 import { interaction, selection } from "../../../state";
 import { formatQuantityString } from "../../../util/strings";
 
@@ -145,7 +144,13 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
         selection.selectors.getFileSelection,
         FileSelection.selectionsAreEqual
     );
-    const userValidation = useUserValidation(true);
+    const {
+        userId,
+        setUserId,
+        error: userIdError,
+        onBlur: onUserIdBlur,
+        validate: validateUser,
+    } = useUserValidation(true);
     const jssBaseUrl = useSelector(interaction.selectors.getJSSBaseUrl);
 
     const [fileDetails, setFileDetails] = React.useState<FileDetail[]>([]);
@@ -171,9 +176,9 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
     }, [fileSelection]);
 
     const onMove = async () => {
-        if (!(await userValidation.validate())) return;
+        if (!(await validateUser())) return;
         dispatch(
-            interaction.actions.copyFiles(fileDetails, userValidation.userId.trim(), {
+            interaction.actions.copyFiles(fileDetails, userId.trim(), {
                 onSuccess: (id) => {
                     setJobId(id);
                     setSubmitted(true);
@@ -235,11 +240,20 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
                         expiration, after which they revert to cloud-only storage. To extend the
                         expiration, reselect the files and confirm the update.
                     </p>
-                    <UserValidationField
-                        className={styles.textField}
-                        userValidation={userValidation}
-                        required
-                    />
+                    <div className={styles.inputWrapper}>
+                        <TextField
+                            className={styles.textField}
+                            type="text"
+                            value={userId}
+                            label="User"
+                            onChange={(_, v) => setUserId(v ?? "")}
+                            onBlur={onUserIdBlur}
+                            placeholder="Enter your user ID (ex. first.last)"
+                            required
+                            aria-required
+                        />
+                        {userIdError && <div className={styles.error}>{userIdError}</div>}
+                    </div>
                     {filesInLocalCache.length > 0 && (
                         <FileTable
                             files={filesInLocalCache}

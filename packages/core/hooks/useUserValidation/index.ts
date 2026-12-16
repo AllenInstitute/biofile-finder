@@ -14,7 +14,10 @@ export interface UserValidation {
 /**
  * Custom React hook for validating usernames from MMS.
  *
- * Returns the user ID, any error messages, and handlers for the user ID field
+ * Returns the user ID, any error messages, and handlers for the user ID.
+ * Intended to be used with an input field; automatically checks validity of the
+ * entered ID on blur, but also provides a `validate` method to force a check
+ * and show an error for empty values if field is required.
  */
 export default function useUserValidation(required = true): UserValidation {
     const pipelineService = useSelector(interaction.selectors.getPipelineService);
@@ -50,7 +53,7 @@ export default function useUserValidation(required = true): UserValidation {
         [pipelineService]
     );
 
-    // Run the ID check only when user clicks outside of field & value is present
+    // Run the ID check only when user exits the input field & value is present
     const onBlur = React.useCallback(async () => {
         if (!trimmedUserId) return;
         await checkId(trimmedUserId);

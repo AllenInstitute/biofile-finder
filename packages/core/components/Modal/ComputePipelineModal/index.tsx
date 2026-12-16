@@ -1,4 +1,4 @@
-import { Icon, Spinner } from "@fluentui/react";
+import { Icon, Spinner, TextField } from "@fluentui/react";
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -9,11 +9,10 @@ import { ModalProps } from "..";
 import BaseModal from "../BaseModal";
 import { PrimaryButton, SecondaryButton } from "../../Buttons";
 import BaseComboBox from "../../ComboBox";
-import UserValidationField from "../../UserValidationField";
-import useUserValidation from "../../UserValidationField/useUserValidation";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import { Pipeline, PipelineParameter } from "../../../entity/ComputePipeline";
 import FileSelection from "../../../entity/FileSelection";
+import useUserValidation from "../../../hooks/useUserValidation";
 import { interaction, selection } from "../../../state";
 
 import styles from "./ComputePipelineModal.module.css";
@@ -82,7 +81,13 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
     const [advancedExpanded, setAdvancedExpanded] = React.useState(false);
 
     // User field
-    const userValidation = useUserValidation(true);
+    const {
+        userId,
+        setUserId,
+        error: userIdError,
+        validate: validateUser,
+        onBlur: onUserIdBlur,
+    } = useUserValidation(true);
 
     // Submission state
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -220,7 +225,7 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
             if (err) errors[name] = err;
         }
 
-        const isUserValidated = await userValidation.validate();
+        const isUserValidated = await validateUser();
         if (!isUserValidated) {
             setFieldErrors(errors);
             return;
@@ -253,7 +258,7 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
                 pipeline: selectedPipeline.id,
                 cluster: selectedCluster,
                 destination: selectedDestination,
-                user: userValidation.userId || null,
+                user: userId || null,
                 filePaths,
                 parameters: {
                     ...requiredValues,
@@ -389,7 +394,20 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
                             />
                         </div>
 
-                        <UserValidationField userValidation={userValidation} required />
+                        <div className={styles.paramField}>
+                            <TextField
+                                className={styles.textField}
+                                type="text"
+                                value={userId}
+                                label="User"
+                                onChange={(_, v) => setUserId(v ?? "")}
+                                onBlur={onUserIdBlur}
+                                placeholder="Enter your user ID (ex. first.last)"
+                                required
+                                aria-required
+                            />
+                            {userIdError && <div className={styles.paramError}>{userIdError}</div>}
+                        </div>
 
                         {requiredParams.map((p) => (
                             <PipelineParameterInput
