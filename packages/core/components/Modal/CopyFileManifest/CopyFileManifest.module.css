@@ -112,6 +112,9 @@
     gap: 8px;
 }
 
+.footer-buttons button {
+    min-width: max-content;
+}
 
 .summary {
     display: flex;
