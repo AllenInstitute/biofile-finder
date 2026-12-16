@@ -959,10 +959,14 @@ const copyFilesLogic = createLogic({
             });
             onSuccess?.(jobId);
         } catch (err) {
-            const errorMessage = `Failed to cache files, details: ${(err as Error).message}.`;
             onFailure?.();
             // Service call itself fails
-            dispatch(interaction.actions.processError("moveFilesFailure", errorMessage));
+            dispatch(
+                interaction.actions.processError(
+                    "moveFilesFailure",
+                    `Failed to cache files, details: ${(err as Error).message}.`
+                )
+            );
         } finally {
             done();
         }
