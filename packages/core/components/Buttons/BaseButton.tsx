@@ -18,7 +18,7 @@ interface Props {
     menuDirection?: DirectionalHint;
     menuIconName?: string;
     menuItems?: IContextualMenuItem[];
-    onClick?: () => void;
+    onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
     text?: string;
     title?: string;
     useSentenceCase?: boolean;
