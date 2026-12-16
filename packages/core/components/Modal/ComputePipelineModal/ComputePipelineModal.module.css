@@ -173,7 +173,7 @@
 
 .param-error {
     font-size: var(--s-paragraph-size);
-    color: var(--red);
+    color: var(--error-status-text-color);
 }
 
 .text-field input {
@@ -243,7 +243,7 @@
 }
 
 .remove-button:hover {
-    color: var(--red);
+    color: var(--error-status-text-color);
     background: rgba(255, 0, 0, 0.08);
 }
 

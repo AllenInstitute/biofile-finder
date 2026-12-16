@@ -1,4 +1,4 @@
-import { Icon, Spinner, TextField } from "@fluentui/react";
+import { Icon, Spinner } from "@fluentui/react";
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -9,6 +9,8 @@ import { ModalProps } from "..";
 import BaseModal from "../BaseModal";
 import { PrimaryButton, SecondaryButton } from "../../Buttons";
 import BaseComboBox from "../../ComboBox";
+import UserValidationField from "../../UserValidationField";
+import useUserValidation from "../../UserValidationField/useUserValidation";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import { Pipeline, PipelineParameter } from "../../../entity/ComputePipeline";
 import FileSelection from "../../../entity/FileSelection";
@@ -80,9 +82,7 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
     const [advancedExpanded, setAdvancedExpanded] = React.useState(false);
 
     // User field
-    const [userId, setUserId] = React.useState<string>("");
-    const [userIdError, setUserIdError] = React.useState<string>("");
-    const [userValidated, setUserValidated] = React.useState(false);
+    const userValidation = useUserValidation(true);
 
     // Submission state
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -204,24 +204,6 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
         setFieldErrors((prev) => ({ ...prev, [param.name]: err }));
     };
 
-    const onUserIdBlur = React.useCallback(async () => {
-        const trimmed = userId.trim();
-        if (!trimmed) return;
-        try {
-            const valid = await pipelineService.validateUser(trimmed);
-            if (valid) {
-                setUserIdError("");
-                setUserValidated(true);
-            } else {
-                setUserIdError("User not found in Active Directory.");
-                setUserValidated(false);
-            }
-        } catch {
-            setUserIdError("Unable to validate user. Please try again.");
-            setUserValidated(false);
-        }
-    }, [userId, pipelineService]);
-
     const onSubmit = async () => {
         if (!selectedPipeline || !selectedCluster) return;
 
@@ -238,31 +220,10 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
             if (err) errors[name] = err;
         }
 
-        const trimmedUserId = userId.trim();
-        if (!trimmedUserId) {
-            setUserIdError("This field is required.");
+        const isUserValidated = await userValidation.validate();
+        if (!isUserValidated) {
             setFieldErrors(errors);
             return;
-        }
-        if (userIdError) {
-            setFieldErrors(errors);
-            return;
-        }
-        if (!userValidated) {
-            try {
-                const valid = await pipelineService.validateUser(trimmedUserId);
-                if (valid) {
-                    setUserValidated(true);
-                } else {
-                    setUserIdError("User not found in Active Directory.");
-                    setFieldErrors(errors);
-                    return;
-                }
-            } catch {
-                setUserIdError("Unable to validate user. Please try again.");
-                setFieldErrors(errors);
-                return;
-            }
         }
         if (Object.values(errors).some(Boolean)) {
             setFieldErrors(errors);
@@ -292,7 +253,7 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
                 pipeline: selectedPipeline.id,
                 cluster: selectedCluster,
                 destination: selectedDestination,
-                user: userId || null,
+                user: userValidation.userId || null,
                 filePaths,
                 parameters: {
                     ...requiredValues,
@@ -428,23 +389,7 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
                             />
                         </div>
 
-                        <div className={styles.paramField}>
-                            <div className={styles.paramLabel}>User *</div>
-                            <TextField
-                                type="text"
-                                value={userId}
-                                onChange={(_, v) => {
-                                    setUserId(v ?? "");
-                                    setUserIdError("");
-                                    setUserValidated(false);
-                                }}
-                                onBlur={onUserIdBlur}
-                                placeholder="Enter your user ID (ex. first.last)"
-                                borderless
-                                className={styles.textField}
-                            />
-                            {userIdError && <div className={styles.paramError}>{userIdError}</div>}
-                        </div>
+                        <UserValidationField userValidation={userValidation} required />
 
                         {requiredParams.map((p) => (
                             <PipelineParameterInput
@@ -549,8 +494,8 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
     const title = selectedPipeline
         ? selectedPipeline.name
         : phase === "selecting"
-        ? "Select a Pipeline"
-        : "Compute Pipeline";
+          ? "Select a Pipeline"
+          : "Compute Pipeline";
 
     const footer = (
         <div className={styles.footerButtons}>
