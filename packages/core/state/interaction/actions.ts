@@ -870,7 +870,7 @@ export interface CopyFilesAction {
 
 export function copyFiles(
     fileDetails: FileDetail[],
-    username?: string,
+    username: string,
     callbacks?: {
         onSuccess?: (jobId: string) => void;
         onFailure?: () => void;

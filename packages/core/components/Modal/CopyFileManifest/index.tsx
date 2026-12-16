@@ -178,7 +178,7 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
     const onMove = async () => {
         if (!(await validateUser())) return;
         dispatch(
-            interaction.actions.copyFiles(fileDetails, userId.trim(), {
+            interaction.actions.copyFiles(fileDetails, userId, {
                 onSuccess: (id) => {
                     setJobId(id);
                     setSubmitted(true);
