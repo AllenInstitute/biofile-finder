@@ -23,6 +23,7 @@
     margin-bottom: 1em;
 }
 
+/* ===================== FILE TABLE ===================== */
 .table-container {
     width: 100%;
     margin-bottom: 0;
@@ -112,6 +113,9 @@
     gap: 8px;
 }
 
+.footer-buttons button {
+    min-width: max-content;
+}
 
 .summary {
     display: flex;
@@ -132,21 +136,77 @@
     text-align: right;
 }
 
-.fileName {
+/* ===================== RESPONSIVE FILE NAME ===================== */
+.file-name {
     width: 100%;
     display: flex;
     white-space: nowrap;
     overflow: hidden;
 }
 
-.fileNameBase {
+.file-name-base {
     flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.fileNameExtension {
+.file-name-extension {
     flex-shrink: 0;
     margin-left: 0;
+}
+
+/* ===================== SUCCESS STATUS ===================== */
+.success-title {
+    font-size: var(--l-paragraph-size);
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--primary-text-color);
+}
+
+.success-job-id {
+    font-size: var(--s-paragraph-size);
+    color: var(--secondary-text-color);
+    margin-bottom: 6px;
+}
+
+.success-hint {
+    font-size: var(--s-paragraph-size);
+    color: var(--secondary-text-color);
+}
+
+/* ===================== USER ID INPUT ===================== */
+.error {
+    font-size: var(--s-paragraph-size);
+    color: var(--error-status-text-color);
+}
+
+.input-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: var(--margin);
+}
+
+.text-field input {
+    background-color: var(--secondary-background-color);
+    color: var(--secondary-text-color);
+}
+
+.text-field  > div > div:hover {
+    border: 1px solid var(--accent-dark);
+}
+
+.text-field > div > div::after {
+    border: 1px solid var(--aqua);
+}
+
+.text-field label {
+    font-size: var(--l-paragraph-size);
+    font-weight: 600;
+    color: var(--primary-text-color);
+}
+
+.text-field label::after {
+    color: var(--primary-text-color);
 }

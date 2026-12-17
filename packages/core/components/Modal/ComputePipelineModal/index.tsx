@@ -12,6 +12,7 @@ import BaseComboBox from "../../ComboBox";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import { Pipeline, PipelineParameter } from "../../../entity/ComputePipeline";
 import FileSelection from "../../../entity/FileSelection";
+import useUserValidation from "../../../hooks/useUserValidation";
 import { interaction, selection } from "../../../state";
 
 import styles from "./ComputePipelineModal.module.css";
@@ -80,9 +81,13 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
     const [advancedExpanded, setAdvancedExpanded] = React.useState(false);
 
     // User field
-    const [userId, setUserId] = React.useState<string>("");
-    const [userIdError, setUserIdError] = React.useState<string>("");
-    const [userValidated, setUserValidated] = React.useState(false);
+    const {
+        userId,
+        setUserId,
+        error: userIdError,
+        validate: validateUser,
+        onBlur: onUserIdBlur,
+    } = useUserValidation(true);
 
     // Submission state
     const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -204,24 +209,6 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
         setFieldErrors((prev) => ({ ...prev, [param.name]: err }));
     };
 
-    const onUserIdBlur = React.useCallback(async () => {
-        const trimmed = userId.trim();
-        if (!trimmed) return;
-        try {
-            const valid = await pipelineService.validateUser(trimmed);
-            if (valid) {
-                setUserIdError("");
-                setUserValidated(true);
-            } else {
-                setUserIdError("User not found in Active Directory.");
-                setUserValidated(false);
-            }
-        } catch {
-            setUserIdError("Unable to validate user. Please try again.");
-            setUserValidated(false);
-        }
-    }, [userId, pipelineService]);
-
     const onSubmit = async () => {
         if (!selectedPipeline || !selectedCluster) return;
 
@@ -238,31 +225,10 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
             if (err) errors[name] = err;
         }
 
-        const trimmedUserId = userId.trim();
-        if (!trimmedUserId) {
-            setUserIdError("This field is required.");
+        const isUserValidated = await validateUser();
+        if (!isUserValidated) {
             setFieldErrors(errors);
             return;
-        }
-        if (userIdError) {
-            setFieldErrors(errors);
-            return;
-        }
-        if (!userValidated) {
-            try {
-                const valid = await pipelineService.validateUser(trimmedUserId);
-                if (valid) {
-                    setUserValidated(true);
-                } else {
-                    setUserIdError("User not found in Active Directory.");
-                    setFieldErrors(errors);
-                    return;
-                }
-            } catch {
-                setUserIdError("Unable to validate user. Please try again.");
-                setFieldErrors(errors);
-                return;
-            }
         }
         if (Object.values(errors).some(Boolean)) {
             setFieldErrors(errors);
@@ -429,19 +395,16 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
                         </div>
 
                         <div className={styles.paramField}>
-                            <div className={styles.paramLabel}>User *</div>
                             <TextField
+                                className={styles.textField}
                                 type="text"
                                 value={userId}
-                                onChange={(_, v) => {
-                                    setUserId(v ?? "");
-                                    setUserIdError("");
-                                    setUserValidated(false);
-                                }}
+                                label="User"
+                                onChange={(_, v) => setUserId(v ?? "")}
                                 onBlur={onUserIdBlur}
                                 placeholder="Enter your user ID (ex. first.last)"
-                                borderless
-                                className={styles.textField}
+                                required
+                                aria-required
                             />
                             {userIdError && <div className={styles.paramError}>{userIdError}</div>}
                         </div>
@@ -549,8 +512,8 @@ export default function ComputePipelineModal({ onDismiss }: ModalProps) {
     const title = selectedPipeline
         ? selectedPipeline.name
         : phase === "selecting"
-        ? "Select a Pipeline"
-        : "Compute Pipeline";
+          ? "Select a Pipeline"
+          : "Compute Pipeline";
 
     const footer = (
         <div className={styles.footerButtons}>

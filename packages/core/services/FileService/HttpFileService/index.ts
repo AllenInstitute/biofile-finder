@@ -36,6 +36,11 @@ interface FESFileSelection {
     include?: string[];
 }
 
+interface CacheResult {
+    cacheFileStatuses: { [fileId: string]: string };
+    jobId: string;
+}
+
 interface SelectionAggregationRequest {
     selections: FESFileSelection[];
 }
@@ -304,10 +309,7 @@ export default class HttpFileService extends HttpServiceBase implements FileServ
     /**
      * Cache a list of files to NAS cache (VAST) by sending their IDs to FSS.
      */
-    public async cacheFiles(
-        fileIds: string[],
-        username?: string
-    ): Promise<{ cacheFileStatuses: { [fileId: string]: string } }> {
+    public async cacheFiles(fileIds: string[], username?: string): Promise<CacheResult> {
         const requestUrl = `${this.fileStorageServiceBaseUrl}/${HttpFileService.BASE_FILE_CACHE_URL}${this.pathSuffix}`;
         const requestBody = JSON.stringify({ fileIds });
         const headers = {
@@ -316,10 +318,10 @@ export default class HttpFileService extends HttpServiceBase implements FileServ
         };
 
         try {
-            const cacheStatuses = await this.rawPut<{
+            return await this.rawPut<{
                 cacheFileStatuses: { [fileId: string]: string };
+                jobId: string;
             }>(requestUrl, requestBody, headers);
-            return cacheStatuses;
         } catch (error) {
             console.error("Failed to cache files:", error);
             throw new Error("Unable to complete the caching request.");

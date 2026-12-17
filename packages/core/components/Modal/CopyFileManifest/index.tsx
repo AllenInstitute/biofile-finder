@@ -1,4 +1,4 @@
-import { Icon } from "@fluentui/react";
+import { Icon, TextField } from "@fluentui/react";
 import filesize from "filesize";
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -10,6 +10,7 @@ import StatusMessageCard from "../../StatusMessageCard";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import FileDetail from "../../../entity/FileDetail";
 import FileSelection from "../../../entity/FileSelection";
+import useUserValidation from "../../../hooks/useUserValidation";
 import { interaction, selection } from "../../../state";
 import { formatQuantityString } from "../../../util/strings";
 
@@ -143,10 +144,21 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
         selection.selectors.getFileSelection,
         FileSelection.selectionsAreEqual
     );
+    const {
+        userId,
+        setUserId,
+        error: userIdError,
+        onBlur: onUserIdBlur,
+        validate: validateUser,
+    } = useUserValidation(true);
+    const jssBaseUrl = useSelector(interaction.selectors.getJSSBaseUrl);
 
     const [fileDetails, setFileDetails] = React.useState<FileDetail[]>([]);
     const [loading, setLoading] = React.useState<boolean>(true);
     const [error, setError] = React.useState<string | null>(null);
+    const [jobId, setJobId] = React.useState<string | null>(null);
+    const [hasSubmitted, setSubmitted] = React.useState(false);
+    const [failed, setFailed] = React.useState(false);
 
     React.useEffect(() => {
         async function fetchFiles() {
@@ -163,9 +175,24 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
         fetchFiles();
     }, [fileSelection]);
 
-    const onMove = () => {
-        dispatch(interaction.actions.copyFiles(fileDetails));
-        onDismiss();
+    const onMove = async () => {
+        if (!(await validateUser())) return;
+        dispatch(
+            interaction.actions.copyFiles(fileDetails, userId, {
+                onSuccess: (id) => {
+                    setJobId(id);
+                    setSubmitted(true);
+                },
+                onFailure: () => {
+                    setFailed(true);
+                    setSubmitted(true);
+                },
+            })
+        );
+    };
+
+    const dashboardUrl = (jobId: string) => {
+        return `${jssBaseUrl}/jss/dashboard.html?jssId=${jobId}`;
     };
 
     const filesInLocalCache = fileDetails.filter(
@@ -178,61 +205,99 @@ export default function CopyFileManifest({ onDismiss }: ModalProps) {
             file.getFirstAnnotationValue(AnnotationName.SHOULD_BE_IN_LOCAL) === undefined
     );
 
+    const body = hasSubmitted ? (
+        <div className={styles.bodyContainer}>
+            <div className={styles.successTitle}>Cache request submitted</div>
+            {jobId && (
+                <>
+                    <div className={styles.successJobId}>Job ID: {jobId}</div>
+                    <div className={styles.successHint}>
+                        You can monitor progress in the job dashboard.
+                    </div>
+                </>
+            )}
+            {failed && (
+                <div>Unable to process selected files. Please check the request or try again.</div>
+            )}
+        </div>
+    ) : (
+        <div className={styles.bodyContainer}>
+            {loading && (
+                <div className={styles.loading}>
+                    <p>Loading file details...</p>
+                </div>
+            )}
+            {error && (
+                <div className={styles.errorContainer}>
+                    <h3>Error</h3>
+                    <p>{error}</p>
+                </div>
+            )}
+            {!loading && !error && (
+                <>
+                    <p className={styles.note}>
+                        Files copied to the local storage (VAST) are stored with a 180-day
+                        expiration, after which they revert to cloud-only storage. To extend the
+                        expiration, reselect the files and confirm the update.
+                    </p>
+                    <div className={styles.inputWrapper}>
+                        <TextField
+                            className={styles.textField}
+                            type="text"
+                            value={userId}
+                            label="User"
+                            onChange={(_, v) => setUserId(v ?? "")}
+                            onBlur={onUserIdBlur}
+                            placeholder="Enter your user ID (ex. first.last)"
+                            required
+                            aria-required
+                        />
+                        {userIdError && <div className={styles.error}>{userIdError}</div>}
+                    </div>
+                    {filesInLocalCache.length > 0 && (
+                        <FileTable
+                            files={filesInLocalCache}
+                            title="Files that are already on VAST: Extend expiration"
+                        />
+                    )}
+                    {filesNotInLocalCache.length > 0 && (
+                        <FileTable files={filesNotInLocalCache} title="Files to download to VAST" />
+                    )}
+                </>
+            )}
+        </div>
+    );
+
+    const footer = hasSubmitted ? (
+        <div className={styles.footerButtons}>
+            <SecondaryButton className={styles.cancelButton} onClick={onDismiss} text="CLOSE" />
+            {jobId && (
+                <PrimaryButton
+                    onClick={() =>
+                        window.open(dashboardUrl(jobId), "_blank", "noopener,noreferrer")
+                    }
+                    text="OPEN DASHBOARD"
+                />
+            )}
+        </div>
+    ) : (
+        <div className={styles.footerButtons}>
+            <SecondaryButton className={styles.cancelButton} onClick={onDismiss} text="CANCEL" />
+            <PrimaryButton
+                className={styles.confirmButton}
+                disabled={loading || !!error}
+                onClick={onMove}
+                text="CONFIRM"
+            />
+        </div>
+    );
+
     return (
         <BaseModal
             title="Copy files to local storage (VAST)"
             onDismiss={onDismiss}
-            body={
-                <div className={styles.bodyContainer}>
-                    {loading && (
-                        <div className={styles.loading}>
-                            <p>Loading file details...</p>
-                        </div>
-                    )}
-                    {error && (
-                        <div className={styles.errorContainer}>
-                            <h3>Error</h3>
-                            <p>{error}</p>
-                        </div>
-                    )}
-                    {!loading && !error && (
-                        <>
-                            <p className={styles.note}>
-                                Files copied to the local storage (VAST) are stored with a 180-day
-                                expiration, after which they revert to cloud-only storage. To extend
-                                the expiration, reselect the files and confirm the update.
-                            </p>
-                            {filesInLocalCache.length > 0 && (
-                                <FileTable
-                                    files={filesInLocalCache}
-                                    title="Files that are already on VAST: Extend expiration"
-                                />
-                            )}
-                            {filesNotInLocalCache.length > 0 && (
-                                <FileTable
-                                    files={filesNotInLocalCache}
-                                    title="Files to download to VAST"
-                                />
-                            )}
-                        </>
-                    )}
-                </div>
-            }
-            footer={
-                <div className={styles.footerButtons}>
-                    <SecondaryButton
-                        className={styles.cancelButton}
-                        onClick={onDismiss}
-                        text="CANCEL"
-                    />
-                    <PrimaryButton
-                        className={styles.confirmButton}
-                        disabled={loading || !!error}
-                        onClick={onMove}
-                        text="CONFIRM"
-                    />
-                </div>
-            }
+            body={body}
+            footer={footer}
         />
     );
 }
