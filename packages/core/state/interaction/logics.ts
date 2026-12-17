@@ -101,14 +101,14 @@ const initializeApp = createLogic({
         // into a query object to render (ex. when refreshing a page)
         if (isOnWeb && window.location.search) {
             try {
-                // If the exact query already exists in state on initialization,
-                // we shouldn't add it again
-                if (
-                    !queries.some(
-                        (query) =>
-                            `?${SearchParams.encode(query?.parts)}` === window.location.search
-                    )
-                ) {
+                // If the query in the URL is the one already selected in state (ex. this
+                // ran a second time), we shouldn't add it again. The URL is generated from
+                // the current query's state, so compare against that exact encoding.
+                const currentUrl = selection.selectors.getEncodedSearchParams(deps.getState());
+                const isAlreadySelected =
+                    !!selection.selectors.getSelectedQuery(deps.getState()) &&
+                    `?${currentUrl}` === window.location.search;
+                if (!isAlreadySelected) {
                     dispatch(
                         selection.actions.addQuery({
                             name: DEFAULT_QUERY_NAME,
