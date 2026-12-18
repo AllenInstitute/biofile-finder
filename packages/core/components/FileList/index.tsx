@@ -61,6 +61,7 @@ export default function FileList(props: FileListProps) {
     const totalColumnWidth = useSelector(selection.selectors.getTotalColumnWidth);
     const columnNames = useSelector(selection.selectors.getColumnNames);
     const areAnnotationsLoaded = useSelector(metadata.selectors.areAnnotationsLoaded);
+    const isLoadingSource = useSelector(selection.selectors.getIsLoadingSource);
     const [measuredNodeRef, measuredHeight, measuredWidth] =
         useLayoutMeasurements<HTMLDivElement>();
     let defaultRowHeight = isDisplayingSmallFont ? SMALL_ROW_HEIGHT : TALL_ROW_HEIGHT;
@@ -269,6 +270,12 @@ export default function FileList(props: FileListProps) {
     }
     if (totalCount !== null && totalCount <= 0) {
         content = <EmptyFileListMessage />;
+    } else if (
+        fileView === FileView.LIST &&
+        !columnNames.length &&
+        (isLoadingSource || !areAnnotationsLoaded)
+    ) {
+        content = null; // Columns may still be on their way; root loading indicator is showing
     } else if (fileView === FileView.LIST && !columnNames.length) {
         content = (
             <>

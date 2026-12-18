@@ -899,13 +899,13 @@ export const SET_IS_LOADING_DATA_SOURCE = makeConstant(
 );
 
 export interface SetIsLoadingSource {
-    payload: boolean;
+    payload: { isLoadingSource: boolean };
     type: string;
 }
 
 export function setIsLoadingSource(isLoading: boolean): SetIsLoadingSource {
     return {
-        payload: isLoading,
+        payload: { isLoadingSource: isLoading },
         type: SET_IS_LOADING_DATA_SOURCE,
     };
 }
