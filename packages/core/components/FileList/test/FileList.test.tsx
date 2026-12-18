@@ -106,6 +106,53 @@ describe("<FileList />", () => {
         expect(queryByText("Click here to select columns")).to.exist;
     });
 
+    describe("while columns may still be on their way", () => {
+        const renderWithState = (stateOverrides: Record<string, unknown>) => {
+            const state = mergeState(initialState, stateOverrides);
+            const { store } = configureMockStore({ state });
+            const sandbox = createSandbox();
+            const fileService = new HttpFileService();
+            sandbox.replace(fileService, "getCountOfMatchingFiles", () => {
+                return { promise: Promise.resolve(999) };
+            });
+            const fileSet = new FileSet({ fileService });
+            return render(
+                <Provider store={store}>
+                    <FileList fileSet={fileSet} isRoot={false} sortOrder={4} dispatch={noop} />
+                </Provider>
+            );
+        };
+
+        it("does not claim no columns are selected while a data source loads", async () => {
+            const { findByText, queryByText } = renderWithState({
+                metadata: { annotations: [FILE_NAME_ANNOTATION] },
+                selection: { isLoadingDataSource: true },
+            });
+
+            await findByText("999 files");
+            expect(queryByText("No columns selected")).to.not.exist;
+        });
+
+        it("does not claim no columns are selected while annotations load", async () => {
+            const { findByText, queryByText } = renderWithState({
+                metadata: { annotations: [], isLoadingAnnotations: true },
+            });
+
+            await findByText("Counting files...");
+            expect(queryByText("No columns selected")).to.not.exist;
+        });
+
+        it("says no columns are selected once nothing is loading, even without annotations", async () => {
+            // e.g. fetching annotations failed
+            const { findByText } = renderWithState({
+                metadata: { annotations: [], isLoadingAnnotations: false },
+                selection: { isLoadingDataSource: false },
+            });
+
+            await findByText("No columns selected");
+        });
+    });
+
     it("waits for annotations to load before fetching files", async () => {
         // arrange
         const { store, logicMiddleware } = configureMockStore({
