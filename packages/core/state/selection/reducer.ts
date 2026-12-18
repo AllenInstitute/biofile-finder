@@ -42,6 +42,7 @@ import {
     SetFileSelection,
     SetFileView,
     SetHasUserSelectedColumnsAction,
+    SetIsLoadingSource,
     SetOpenFileFoldersAction,
     SetQueries,
     SetRequiresDataSourceReload,
@@ -153,9 +154,9 @@ export default makeReducer<SelectionStateBranch>(
             ...state,
             fileView: action.payload,
         }),
-        [SET_IS_LOADING_DATA_SOURCE]: (state, action) => ({
+        [SET_IS_LOADING_DATA_SOURCE]: (state, action: SetIsLoadingSource) => ({
             ...state,
-            isLoadingDataSource: action.payload,
+            isLoadingDataSource: action.payload.isLoadingSource,
         }),
         [SORT_COLUMN]: (state, action) => {
             if (state.sortColumn?.annotationName === action.payload) {

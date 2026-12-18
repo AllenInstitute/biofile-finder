@@ -43,6 +43,24 @@ export function requestAnnotations(): RequestAnnotationAction {
 }
 
 /**
+ * ANNOTATIONS_SETTLED
+ *
+ * Intention to note that loading annotations is over: they were received and the default columns
+ * chosen from them, or the request for them failed.
+ */
+export const ANNOTATIONS_SETTLED = makeConstant(STATE_BRANCH_NAME, "annotations-settled");
+
+export interface AnnotationsSettledAction {
+    type: string;
+}
+
+export function annotationsSettled(): AnnotationsSettledAction {
+    return {
+        type: ANNOTATIONS_SETTLED,
+    };
+}
+
+/**
  * CREATE_ANNOTATION
  *
  * Intention to create a new annotation in the data service that will become available for grouping, filtering, and sorting files.

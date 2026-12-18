@@ -93,6 +93,13 @@ const initializeApp = createLogic({
         const isOnWeb = interactionSelectors.isOnWeb(deps.getState());
         const fileService = interactionSelectors.getHttpFileService(deps.getState());
 
+        // Show loading right away if the URL will lead to a data source being loaded,
+        // otherwise the UI sits blank while the network check below completes.
+        // changeDataSources clears this once it finishes.
+        const urlParams = new URLSearchParams(isOnWeb ? window.location.search : "");
+        const urlHasSource = urlParams.has("source") || urlParams.has("url");
+        if (urlHasSource) dispatch(selection.actions.setIsLoadingSource(true));
+
         // Rudimentary check to see if the user is an AICS employee by
         // checking if the AICS network is accessible
         const isAicsEmployee = await fileService.isNetworkAccessible();
@@ -115,9 +122,13 @@ const initializeApp = createLogic({
                             parts: SearchParams.decode(window.location.search),
                         })
                     );
+                } else {
+                    // Nothing new to load
+                    dispatch(selection.actions.setIsLoadingSource(false));
                 }
             } catch (err) {
                 // Parsing error from SearchParams.decode
+                dispatch(selection.actions.setIsLoadingSource(false));
                 dispatch(
                     selection.actions.addDataSourceReloadError(
                         DEFAULT_QUERY_NAME,

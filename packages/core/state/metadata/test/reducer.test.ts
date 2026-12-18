@@ -1,8 +1,8 @@
 import { expect } from "chai";
 
-import { receiveAnnotations } from "../actions";
+import { annotationsSettled, receiveAnnotations } from "../actions";
 import reducer, { initialState } from "../reducer";
-import { changeDataSources } from "../../selection/actions";
+import { changeDataSources, changeSourceMetadata } from "../../selection/actions";
 import Annotation from "../../../entity/Annotation";
 import { AnnotationType } from "../../../entity/AnnotationFormatter";
 
@@ -34,6 +34,25 @@ describe("Metadata reducer", () => {
 
             // Assert
             expect(state.annotations).to.deep.equal([annotation]);
+        });
+    });
+
+    describe("ANNOTATIONS_SETTLED", () => {
+        it("starts out not loading", () => {
+            expect(initialState.isLoadingAnnotations).to.be.false;
+        });
+
+        it("stops loading after annotations are settled", () => {
+            // Arrange modify state to simulate loading annotations
+            expect(initialState.isLoadingAnnotations).to.be.false;
+            let state = reducer(initialState, changeSourceMetadata(undefined));
+            expect(state.isLoadingAnnotations).to.be.true;
+
+            // Act
+            state = reducer(state, annotationsSettled());
+
+            // Assert
+            expect(state.isLoadingAnnotations).to.be.false;
         });
     });
 });

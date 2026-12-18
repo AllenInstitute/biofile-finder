@@ -15,7 +15,9 @@ export default function RootLoadingIndicator({ visible }: LoadingIndicatorProps)
             data-testid={"root-loading-indicator"}
         >
             <ProgressIndicator
-                className={styles.indeterminateProgressBar}
+                className={classNames(styles.progressBar, styles.indeterminateProgressBar)}
+                barHeight={6}
+                description="Loading data..."
                 progressHidden={!visible}
                 styles={{
                     progressBar: { width: "100%" },
