@@ -1,4 +1,5 @@
 import {
+    ANNOTATIONS_SETTLED,
     RECEIVE_ANNOTATIONS,
     RECEIVE_DATA_SOURCES,
     RECEIVE_DATASET_MANIFEST,
@@ -6,7 +7,7 @@ import {
     RECEIVE_PASSWORD_MAPPING,
     ReceiveEdgeDefinitions,
 } from "./actions";
-import { CHANGE_DATA_SOURCES } from "../selection/actions";
+import { CHANGE_DATA_SOURCES, CHANGE_SOURCE_METADATA } from "../selection/actions";
 import Annotation from "../../entity/Annotation";
 import { EdgeDefinition } from "../../entity/Graph";
 import { DataSource } from "../../services/DataSourceService";
@@ -17,6 +18,7 @@ export interface MetadataStateBranch {
     dataSources: DataSource[];
     datasetManifestSource?: DataSource;
     edgeDefinitions: EdgeDefinition[];
+    isLoadingAnnotations: boolean;
     passwordToProgramMap?: Record<string, string>;
 }
 
@@ -25,6 +27,7 @@ export const initialState = {
     dataSources: [],
     datasetManifestSource: undefined,
     edgeDefinitions: [],
+    isLoadingAnnotations: false,
 };
 
 export default makeReducer<MetadataStateBranch>(
@@ -32,6 +35,15 @@ export default makeReducer<MetadataStateBranch>(
         [RECEIVE_ANNOTATIONS]: (state, action) => ({
             ...state,
             annotations: action.payload,
+        }),
+        // Always followed by a request for annotations
+        [CHANGE_SOURCE_METADATA]: (state) => ({
+            ...state,
+            isLoadingAnnotations: true,
+        }),
+        [ANNOTATIONS_SETTLED]: (state) => ({
+            ...state,
+            isLoadingAnnotations: false,
         }),
         [CHANGE_DATA_SOURCES]: (state) => ({
             ...state,

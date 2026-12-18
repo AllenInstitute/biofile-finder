@@ -3,6 +3,7 @@ import { AnyAction } from "redux";
 import { createLogic } from "redux-logic";
 
 import {
+    annotationsSettled,
     CREATE_ANNOTATION,
     CreateAnnotationAction,
     RECEIVE_ANNOTATIONS,
@@ -59,6 +60,7 @@ const requestAnnotations = createLogic({
         } catch (err) {
             if (isStale()) return;
             console.error("Failed to fetch annotations", err);
+            dispatch(annotationsSettled());
             dispatch(
                 interaction.actions.processError(
                     "requestAnnotations",
@@ -83,169 +85,175 @@ const requestAnnotations = createLogic({
  */
 const receiveAnnotationsLogic = createLogic({
     async process(deps: ReduxLogicDeps, dispatch, done) {
-        const { payload: annotations } = deps.action as ReceiveAnnotationAction;
-        const annotationByName = new Map(
-            annotations.map((annotation) => [annotation.name, annotation])
-        );
-        const annotationIndexByName = new Map(
-            annotations.map((annotation, index) => [annotation.name, index])
-        );
-        const annotationService = interaction.selectors.getAnnotationService(deps.getState());
-        const currentSortColumn = selection.selectors.getSortColumn(deps.getState());
-        const storedColumns = selection.selectors.getColumns(deps.getState());
-        const hasUserSelectedColumns = selection.selectors.getHasUserSelectedColumns(
-            deps.getState()
-        );
-        const isQueryingAicsFms = selection.selectors.isQueryingAicsFms(deps.getState());
-        const currentFilters = selection.selectors.getFileFilters(deps.getState());
-
-        const isCurrentSortColumnValid =
-            currentSortColumn && annotationByName.has(currentSortColumn.annotationName);
-        if (!isCurrentSortColumnValid) {
-            // Default to sorting by "Uploaded" for AICS FMS queries
-            if (isQueryingAicsFms) {
-                const sortByUploaded = new FileSort(AnnotationName.UPLOADED, SortOrder.DESC);
-                dispatch(selection.actions.setSortColumn(sortByUploaded));
-            } else {
-                dispatch(selection.actions.setSortColumn());
-            }
-        }
-
-        // Enrich active filters with annotationType
-        const enrichedFilters = currentFilters.map((filter) => {
-            const annotation = annotationByName.get(filter.name);
-            // TODO: We should migrate annotation info out of filter so that
-            // things like this are unnecessary - avoiding for now to conserve line changes
-            if (!annotation) return filter; // no matching annotation — leave as-is
-
-            // Return the same object if nothing would change, so the reference-equality
-            // check below can correctly detect a no-op and skip the dispatch.
-            const isTypeUnchanged = annotation.type === filter.valueType;
-            if (isTypeUnchanged) return filter;
-
-            return new FileFilter(filter.name, filter.value, filter.type, annotation.type);
-        });
-
-        // Only dispatch if at least one filter actually changed
-        const hasChanges = enrichedFilters.some((f, i) => f !== currentFilters[i]);
-        if (hasChanges) {
-            dispatch(selection.actions.setFileFilters(enrichedFilters));
-        }
-
-        // Exclude parents of nested fields since they don't have their own values to display
-        const displayableAnnotations = annotations.filter(
-            (annotation) => !annotationByName.get(annotation.name)?.isParent
-        );
-        const displayableAnnotationNames = new Set(
-            displayableAnnotations.map((annotation) => annotation.name)
-        );
-
-        // Decoded columns may be shortened into prefixes (e.g., Well.Dose -> we~.do~)
-        // Expand them back into full annotation names before they get used anywhere
-        const resolveColumnPrefixFn = ColumnCoder.createPrefixResolver(
-            displayableAnnotations.map((annotation) => annotation.path)
-        );
-
-        const {
-            columns: currentColumns,
-            unresolved: columnsNotFound,
-            expanded: expandedColumns,
-        } = ColumnCoder.resolveColumns(storedColumns, resolveColumnPrefixFn);
-        if (columnsNotFound.length > 0) {
-            const quantityString = formatQuantityString(
-                columnsNotFound.length,
-                "column",
-                "columns"
+        try {
+            const { payload: annotations } = deps.action as ReceiveAnnotationAction;
+            const annotationByName = new Map(
+                annotations.map((annotation) => [annotation.name, annotation])
             );
-            const columnsWarning = `Unable to match ${quantityString} from the URL to any column name. 
-                Dropping the following from display: ${columnsNotFound.join(", ")}`;
-            dispatch(interaction.actions.processWarning("resolveColumnsWarning", columnsWarning));
-        }
-        if (expandedColumns.length > 0) {
-            const quantityString = formatQuantityString(
-                expandedColumns.length,
-                "column",
-                "columns"
+            const annotationIndexByName = new Map(
+                annotations.map((annotation, index) => [annotation.name, index])
             );
-            const details = expandedColumns
-                .map(({ prefix, names }) => `"${prefix}" matches ${names.join(", ")}`)
-                .join("; ");
-            const expandedColumnsInfo = `${quantityString} parsed from the URL could correspond to multiple fields, 
-                so all potential matches were included: ${details}.`;
-            dispatch(interaction.actions.processInfo("expandedColumnsInfo", expandedColumnsInfo));
-        }
+            const annotationService = interaction.selectors.getAnnotationService(deps.getState());
+            const currentSortColumn = selection.selectors.getSortColumn(deps.getState());
+            const storedColumns = selection.selectors.getColumns(deps.getState());
+            const hasUserSelectedColumns = selection.selectors.getHasUserSelectedColumns(
+                deps.getState()
+            );
+            const isQueryingAicsFms = selection.selectors.isQueryingAicsFms(deps.getState());
+            const currentFilters = selection.selectors.getFileFilters(deps.getState());
 
-        // Respect the user's selection; only drop columns unavailable in this data source.
-        const validUserSelectedColumns = currentColumns.filter((column) =>
-            displayableAnnotationNames.has(column.name)
-        );
-        // A selection of every displayable annotation is equivalent to the default
-        const hasSelectedEveryAnnotation =
-            validUserSelectedColumns.length === displayableAnnotationNames.size;
-        if (
-            hasUserSelectedColumns &&
-            validUserSelectedColumns.length &&
-            !hasSelectedEveryAnnotation
-        ) {
-            if (!isEqual(validUserSelectedColumns, storedColumns)) {
-                dispatch(selection.actions.setColumns(validUserSelectedColumns));
-            }
-            done();
-            return;
-        }
-
-        // Fall back to all annotations.
-        if (hasUserSelectedColumns) {
-            dispatch(selection.actions.setHasUserSelectedColumns(false) as AnyAction);
-        }
-
-        // This request should be unable to take longer than 2 seconds
-        const widthByAnnotation =
-            await annotationService.fetchOptimalWidthForAnnotations(annotations);
-
-        const columns: Column[] = displayableAnnotations
-            .map((annotation) => ({
-                annotation: annotation,
-                currentColumnIndex: currentColumns.findIndex(
-                    (column) => column.name === annotation.name
-                ),
-            }))
-            .sort((a, b) => {
-                const { annotation: annotationA, currentColumnIndex: indexA } = a;
-                const { annotation: annotationB, currentColumnIndex: indexB } = b;
-                // Move columns that were already selected for display to the front, in their existing order
-                if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-                if (indexA !== -1) return -1;
-                if (indexB !== -1) return 1;
-
-                // Move "File Name" to the front
-                if (annotationA.displayName === "File Name") return -1;
-                if (annotationB.displayName === "File Name") return 1;
-
-                // compare indexes preserving the original index from the source, uses map of indexes
-                // in case order in array has changed between the original source and the current state
-                return (
-                    (annotationIndexByName.get(annotationA.name) || 0) -
-                    (annotationIndexByName.get(annotationB.name) || 0)
-                );
-            })
-            .map(({ annotation, currentColumnIndex }) => {
-                // If the column for this annotation already exists, keep its current width
-                if (currentColumnIndex !== -1) {
-                    return currentColumns[currentColumnIndex];
+            const isCurrentSortColumnValid =
+                currentSortColumn && annotationByName.has(currentSortColumn.annotationName);
+            if (!isCurrentSortColumnValid) {
+                // Default to sorting by "Uploaded" for AICS FMS queries
+                if (isQueryingAicsFms) {
+                    const sortByUploaded = new FileSort(AnnotationName.UPLOADED, SortOrder.DESC);
+                    dispatch(selection.actions.setSortColumn(sortByUploaded));
+                } else {
+                    dispatch(selection.actions.setSortColumn());
                 }
-                return {
-                    name: annotation.name,
-                    width: widthByAnnotation.get(annotation.name) ?? DEFAULT_COLUMN_WIDTH,
-                };
+            }
+
+            // Enrich active filters with annotationType
+            const enrichedFilters = currentFilters.map((filter) => {
+                const annotation = annotationByName.get(filter.name);
+                // TODO: We should migrate annotation info out of filter so that
+                // things like this are unnecessary - avoiding for now to conserve line changes
+                if (!annotation) return filter; // no matching annotation — leave as-is
+
+                // Return the same object if nothing would change, so the reference-equality
+                // check below can correctly detect a no-op and skip the dispatch.
+                const isTypeUnchanged = annotation.type === filter.valueType;
+                if (isTypeUnchanged) return filter;
+
+                return new FileFilter(filter.name, filter.value, filter.type, annotation.type);
             });
 
-        // Only dispatch if at least one column actually changed
-        if (!isEqual(columns, storedColumns)) {
-            dispatch(selection.actions.setColumns(columns));
-        }
+            // Only dispatch if at least one filter actually changed
+            const hasChanges = enrichedFilters.some((f, i) => f !== currentFilters[i]);
+            if (hasChanges) {
+                dispatch(selection.actions.setFileFilters(enrichedFilters));
+            }
 
-        done();
+            // Exclude parents of nested fields since they don't have their own values to display
+            const displayableAnnotations = annotations.filter(
+                (annotation) => !annotationByName.get(annotation.name)?.isParent
+            );
+            const displayableAnnotationNames = new Set(
+                displayableAnnotations.map((annotation) => annotation.name)
+            );
+
+            // Decoded columns may be shortened into prefixes (e.g., Well.Dose -> we~.do~)
+            // Expand them back into full annotation names before they get used anywhere
+            const resolveColumnPrefixFn = ColumnCoder.createPrefixResolver(
+                displayableAnnotations.map((annotation) => annotation.path)
+            );
+
+            const {
+                columns: currentColumns,
+                unresolved: columnsNotFound,
+                expanded: expandedColumns,
+            } = ColumnCoder.resolveColumns(storedColumns, resolveColumnPrefixFn);
+            if (columnsNotFound.length > 0) {
+                const quantityString = formatQuantityString(
+                    columnsNotFound.length,
+                    "column",
+                    "columns"
+                );
+                const columnsWarning = `Unable to match ${quantityString} from the URL to any column name. 
+                    Dropping the following from display: ${columnsNotFound.join(", ")}`;
+                dispatch(
+                    interaction.actions.processWarning("resolveColumnsWarning", columnsWarning)
+                );
+            }
+            if (expandedColumns.length > 0) {
+                const quantityString = formatQuantityString(
+                    expandedColumns.length,
+                    "column",
+                    "columns"
+                );
+                const details = expandedColumns
+                    .map(({ prefix, names }) => `"${prefix}" matches ${names.join(", ")}`)
+                    .join("; ");
+                const expandedColumnsInfo = `${quantityString} parsed from the URL could correspond to multiple fields, 
+                    so all potential matches were included: ${details}.`;
+                dispatch(
+                    interaction.actions.processInfo("expandedColumnsInfo", expandedColumnsInfo)
+                );
+            }
+
+            // Respect the user's selection; only drop columns unavailable in this data source.
+            const validUserSelectedColumns = currentColumns.filter((column) =>
+                displayableAnnotationNames.has(column.name)
+            );
+            // A selection of every displayable annotation is equivalent to the default
+            const hasSelectedEveryAnnotation =
+                validUserSelectedColumns.length === displayableAnnotationNames.size;
+            if (
+                hasUserSelectedColumns &&
+                validUserSelectedColumns.length &&
+                !hasSelectedEveryAnnotation
+            ) {
+                if (!isEqual(validUserSelectedColumns, storedColumns)) {
+                    dispatch(selection.actions.setColumns(validUserSelectedColumns));
+                }
+                return;
+            }
+
+            // Fall back to all annotations.
+            if (hasUserSelectedColumns) {
+                dispatch(selection.actions.setHasUserSelectedColumns(false) as AnyAction);
+            }
+
+            // This request should be unable to take longer than 2 seconds
+            const widthByAnnotation =
+                await annotationService.fetchOptimalWidthForAnnotations(annotations);
+
+            const columns: Column[] = displayableAnnotations
+                .map((annotation) => ({
+                    annotation: annotation,
+                    currentColumnIndex: currentColumns.findIndex(
+                        (column) => column.name === annotation.name
+                    ),
+                }))
+                .sort((a, b) => {
+                    const { annotation: annotationA, currentColumnIndex: indexA } = a;
+                    const { annotation: annotationB, currentColumnIndex: indexB } = b;
+                    // Move columns that were already selected for display to the front, in their existing order
+                    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+                    if (indexA !== -1) return -1;
+                    if (indexB !== -1) return 1;
+
+                    // Move "File Name" to the front
+                    if (annotationA.displayName === "File Name") return -1;
+                    if (annotationB.displayName === "File Name") return 1;
+
+                    // compare indexes preserving the original index from the source, uses map of indexes
+                    // in case order in array has changed between the original source and the current state
+                    return (
+                        (annotationIndexByName.get(annotationA.name) || 0) -
+                        (annotationIndexByName.get(annotationB.name) || 0)
+                    );
+                })
+                .map(({ annotation, currentColumnIndex }) => {
+                    // If the column for this annotation already exists, keep its current width
+                    if (currentColumnIndex !== -1) {
+                        return currentColumns[currentColumnIndex];
+                    }
+                    return {
+                        name: annotation.name,
+                        width: widthByAnnotation.get(annotation.name) ?? DEFAULT_COLUMN_WIDTH,
+                    };
+                });
+
+            // Only dispatch if at least one column actually changed
+            if (!isEqual(columns, storedColumns)) {
+                dispatch(selection.actions.setColumns(columns));
+            }
+        } finally {
+            dispatch(annotationsSettled());
+            done();
+        }
     },
     type: RECEIVE_ANNOTATIONS,
 });

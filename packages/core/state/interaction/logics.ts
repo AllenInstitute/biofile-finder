@@ -96,7 +96,8 @@ const initializeApp = createLogic({
         // Show loading right away if the URL will lead to a data source being loaded,
         // otherwise the UI sits blank while the network check below completes.
         // changeDataSources clears this once it finishes.
-        const urlHasSource = isOnWeb && window.location.search.includes("source=");
+        const urlParams = new URLSearchParams(isOnWeb ? window.location.search : "");
+        const urlHasSource = urlParams.has("source") || urlParams.has("url");
         if (urlHasSource) dispatch(selection.actions.setIsLoadingSource(true));
 
         // Rudimentary check to see if the user is an AICS employee by
