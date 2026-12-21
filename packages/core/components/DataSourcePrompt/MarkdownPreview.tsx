@@ -53,9 +53,10 @@ export default function MarkdownPreview(props: Props) {
             <i>Parsed the following metadata from the selected markdown source:</i>
             <ul>
                 {Object.entries(mdFrontmatter.metadata ?? []).map(([key, value]) => {
+                    const stringValue = Array.isArray(value) ? value.join(", ") : value?.toString();
                     return (
                         <li key={key}>
-                            <b>{key}:</b> {value?.toString()}
+                            <b>{key}:</b> {stringValue}
                         </li>
                     );
                 })}
