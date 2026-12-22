@@ -56,7 +56,7 @@ enum PreDefinedColumn {
 }
 const PRE_DEFINED_COLUMNS = Object.values(PreDefinedColumn);
 
-const DATA_SOURCE_COLUMN = "Data source";
+export const DATA_SOURCE_COLUMN = "Data source";
 
 // Assign a column name that is unlikely to be used in a data source to
 // be used as the name of the column that `parquet_scan` can inject the source

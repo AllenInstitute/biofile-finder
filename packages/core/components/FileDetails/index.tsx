@@ -18,7 +18,8 @@ import useDebounce from "../../hooks/useDebounce";
 import useDownloadFiles from "../../hooks/useDownloadFiles";
 import useOpenWithMenuItems from "../../hooks/useOpenWithMenuItems";
 import useTruncatedString from "../../hooks/useTruncatedString";
-import { selection } from "../../state";
+import { DATA_SOURCE_COLUMN } from "../../services/DatabaseService";
+import { interaction, selection } from "../../state";
 
 import styles from "./FileDetails.module.css";
 
@@ -82,6 +83,7 @@ function resizeHandleDoubleClick() {
 export default function FileDetails(props: Props) {
     const dispatch = useDispatch();
     const hasProvenanceSource = useSelector(selection.selectors.hasProvenanceSource);
+    const markdownSources = useSelector(selection.selectors.getDatasetSourcesFromMarkdown);
 
     const openWithMenuItems = useOpenWithMenuItems(props.fileDetails);
     const truncatedFileName = useTruncatedString(props.fileDetails?.name || "", 30);
@@ -101,6 +103,14 @@ export default function FileDetails(props: Props) {
     );
     const [isFullscreenThumbnail, setIsFullscreenThumbnail] = React.useState(false);
     const isThumbnailClickable = !!thumbnailPath && !isThumbnailLoading;
+
+    // Display info about the data source for the selected file if either:
+    // - The query is using two or more combined data sources (database will have added a "Data source" field to each file)
+    // - The data comes from a markdown file that provides additional dataset info
+    const markdownSource = markdownSources?.dataSource;
+    const rowSource = props.fileDetails?.getAnnotation(DATA_SOURCE_COLUMN)?.[0]?.toString();
+    const dataSourceName = rowSource || markdownSource?.name;
+    const hasDatasetInfo = !!markdownSource && (!rowSource || rowSource === markdownSource.name);
 
     return (
         <div
@@ -239,7 +249,26 @@ export default function FileDetails(props: Props) {
                                 />
                             </Modal>
                         </div>
-
+                        {dataSourceName && (
+                            <div className={styles.dataSourceInfo}>
+                                <div className={styles.dataSourceKey}>
+                                    Data source
+                                    {hasDatasetInfo && (
+                                        <TransparentIconButton
+                                            iconName="Info"
+                                            title="Show dataset info panel"
+                                            label="Show dataset info panel"
+                                            onClick={() =>
+                                                dispatch(
+                                                    interaction.actions.showDatasetDetailsPanel()
+                                                )
+                                            }
+                                        />
+                                    )}
+                                </div>
+                                <div className={styles.dataSourceValue}>{dataSourceName}</div>
+                            </div>
+                        )}
                         <MetadataList file={props.fileDetails} isLoading={!!props.isLoading} />
                     </>
                 )}

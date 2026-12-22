@@ -5,12 +5,13 @@ import Row from "./Row";
 import Section from "./Section";
 import AnnotationName from "../../../entity/Annotation/AnnotationName";
 import FileDetail from "../../../entity/FileDetail";
+import { DATA_SOURCE_COLUMN } from "../../../services/DatabaseService";
 import { NestedMetadataValue } from "../../../services/FileService";
 
 import styles from "./MetadataList.module.css";
 
-// Keys of annotations that should not be included the list
-const EXCLUDED_KEYS = new Set([AnnotationName.FILE_NAME, "File Name"]);
+// Keys of annotations that should not be included the list because they are displayed elsewhere
+const EXCLUDED_KEYS = new Set([AnnotationName.FILE_NAME, "File Name", DATA_SOURCE_COLUMN]);
 
 interface Props {
     file: FileDetail | null;

@@ -6,6 +6,7 @@ import { Provider } from "react-redux";
 import FileDetails from "..";
 import { Environment } from "../../../constants";
 import FileDetail from "../../../entity/FileDetail";
+import { DATA_SOURCE_COLUMN } from "../../../services/DatabaseService";
 import { initialState } from "../../../state";
 import { configureMockStore, mergeState } from "../../../util/redux-utils";
 
@@ -135,5 +136,97 @@ describe("<FileDetails />", () => {
         const fullscreenImg = await findByRole("img", { name: "testFile.zarr" });
         expect(fullscreenImg).to.exist;
         expect(fullscreenImg.getAttribute("src")).to.equal(thumbnailUrl);
+    });
+
+    it("displays current file's data source when querying multiple combined sources", () => {
+        // Arrange
+        const dataSourceAnnotation = {
+            name: DATA_SOURCE_COLUMN,
+            values: ["example-data.csv"],
+        };
+
+        // Act
+        const { getByText, queryByRole } = render(
+            <Provider store={makeStore()}>
+                <FileDetails fileDetails={makeFile({ annotations: [dataSourceAnnotation] })} />
+            </Provider>
+        );
+
+        // Assert
+        expect(getByText(DATA_SOURCE_COLUMN)).to.exist;
+        expect(getByText(dataSourceAnnotation.values[0] as string)).to.exist;
+        expect(queryByRole("button", { name: "Show dataset info panel" })).to.not.exist;
+    });
+
+    it("renders a button for viewing dataset info when file has a description source", () => {
+        // Arrange
+        const mockSourceName = "example-data.csv";
+        const store = makeStore({
+            selection: {
+                datasetDescriptionSource: "mock-markdown.md",
+            },
+            interaction: {
+                platformDependentServices: {
+                    databaseService: {
+                        getDatasetDescriptionSources: () => {
+                            return {
+                                dataSource: { name: mockSourceName },
+                            };
+                        },
+                    },
+                },
+            },
+        });
+
+        // Act
+        const { getByText, queryByRole } = render(
+            <Provider store={store}>
+                <FileDetails fileDetails={makeFile()} />
+            </Provider>
+        );
+
+        // Assert
+        expect(getByText(DATA_SOURCE_COLUMN)).to.exist;
+        expect(getByText(mockSourceName)).to.exist;
+        expect(queryByRole("button", { name: "Show dataset info panel" })).to.exist;
+    });
+
+    it("does not render dataset info button when current file has different source", () => {
+        // Arrange
+        const actualSourceName = "actual-source.csv";
+        const markdownSourceName = "markdown-source.csv";
+        const dataSourceAnnotation = {
+            name: DATA_SOURCE_COLUMN,
+            values: [actualSourceName],
+        };
+        const store = makeStore({
+            selection: {
+                datasetDescriptionSource: "mock-markdown.md",
+            },
+            interaction: {
+                platformDependentServices: {
+                    databaseService: {
+                        getDatasetDescriptionSources: () => {
+                            return {
+                                dataSource: { name: markdownSourceName },
+                            };
+                        },
+                    },
+                },
+            },
+        });
+
+        // Act
+        const { getByText, queryByText, queryByRole } = render(
+            <Provider store={store}>
+                <FileDetails fileDetails={makeFile({ annotations: [dataSourceAnnotation] })} />
+            </Provider>
+        );
+
+        // Assert
+        expect(getByText(DATA_SOURCE_COLUMN)).to.exist;
+        expect(queryByText(markdownSourceName)).to.not.exist;
+        expect(getByText(actualSourceName)).to.exist;
+        expect(queryByRole("button", { name: "Show dataset info panel" })).to.not.exist;
     });
 });
