@@ -1,3 +1,4 @@
+import { isS3Url } from "amazon-s3-url";
 import * as React from "react";
 import { useSelector } from "react-redux";
 
@@ -40,9 +41,16 @@ export default function useDatasetMetadata(): [
                             return key !== "title"; // title is passed separately
                         })
                         .map(([key, value]) => {
+                            const stringValue = Array.isArray(value)
+                                ? value.join(", ")
+                                : value?.toString() || "--";
+                            // check if the value can be parsed as a link
+                            const isUrl =
+                                /^https?:\/\/\S+$/.test(stringValue) || isS3Url(stringValue);
                             return {
                                 label: key,
-                                value: value?.toString() || "--",
+                                value: stringValue,
+                                ...(isUrl && { link: stringValue }),
                             };
                         });
                     setDatasetDetails(detailsAsArray);

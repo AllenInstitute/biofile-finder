@@ -111,5 +111,39 @@ describe("<DatasetDetailsPanel />", () => {
             expect(await findByText("Read less")).to.exist;
             expect(queryByText("Read more")).not.to.exist;
         });
+
+        it("renders clickable links when provided", async () => {
+            // Arrange
+            const mockDatasetUrl = "https://example.com/data.csv";
+            const datasetDetails = [
+                ...mockDatasetDetails,
+                {
+                    label: "dataset_url",
+                    value: mockDatasetUrl,
+                    link: mockDatasetUrl,
+                },
+            ];
+            const { store } = configureMockStore({
+                state: mergeState(initialState, {
+                    interaction: {
+                        datasetDetailsPanelIsVisible: true,
+                    },
+                }),
+            });
+            const { getByText } = render(
+                <Provider store={store}>
+                    <DatasetDetailsPanel
+                        datasetDetails={datasetDetails}
+                        title={mockTitle}
+                        description={mockDescriptionShort}
+                    />
+                </Provider>
+            );
+
+            // Assert
+            const link = getByText(mockDatasetUrl) as HTMLAnchorElement;
+            expect(link.href).to.equal(mockDatasetUrl);
+            expect(link.target).to.equal("_blank");
+        });
     });
 });

@@ -260,3 +260,35 @@
     position: relative;
     padding: 5px 0;
 }
+
+/* ================== Data source metadata ================== */
+.data-source-info {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    line-height: normal;
+    padding: 10px 20px 0;
+    width: 100%;
+}
+
+.data-source-info button {
+    height: auto;
+    position: relative;
+    top: 3px;
+}
+
+.data-source-key {
+    flex: 1 1 40%;
+    font-weight: 500;
+    padding-right: var(--margin);
+    word-wrap: anywhere;
+    white-space: normal;
+}
+
+.data-source-value {
+    flex: 1 1 60%;
+    height: auto;
+    padding-left: var(--margin);
+    word-wrap: anywhere;
+    white-space: pre-wrap;
+}
