@@ -4,7 +4,7 @@
     "license": "2-clause BSD license plus a third clause that prohibits redistribution and use for commercial purposes without further permission.",
     "engines": {
         "node": "24.x",
-        "npm": "11.x"
+        "npm": "12.x"
     },
     "workspaces": [
         "packages/desktop",
@@ -106,5 +106,12 @@
         "semver": "7.7.x",
         "streamsaver": "2.0.x",
         "string-natural-compare": "3.0.x"
+    },
+    "allowScripts": {
+        "electron-winstaller@5.4.0": true,
+        "esbuild@0.28.1": true,
+        "fsevents@2.3.3||2.3.2": true,
+        "husky@3.1.0": true,
+        "core-js@3.48.0": false
     }
 }

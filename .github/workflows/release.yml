@@ -19,10 +19,8 @@ jobs:
         with:
           ref: ${{ github.event.client_payload.ref }}
 
-      - name: Install Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
+      - name: Install Node.js and npm
+        uses: ./.github/actions/setup-node-npm
 
       - name: Build/release Electron app
         uses: AllenCell/action-electron-builder@4a8da00f5301a1f70ad0d2224b23bf5dc8a6c671

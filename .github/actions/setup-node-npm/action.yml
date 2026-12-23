@@ -1,0 +1,16 @@
+name: Set up Node and npm
+description: Node 24 with npm 12, matching package.json engines
+inputs:
+  cache:
+    description: Package manager to cache (passed to setup-node)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        cache: ${{ inputs.cache }}
+    - run: npm install -g npm@12
+      shell: bash

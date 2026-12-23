@@ -13,7 +13,7 @@ To help with the management of three interconnected packages, this project makes
 
 ### System requirements
 1. NodeJS version 24.x (use `nvm` or similar)
-2. NPM version 11.x
+2. npm version 12.x
 
 
 ### Initial setup
