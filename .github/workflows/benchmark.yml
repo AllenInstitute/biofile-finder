@@ -71,9 +71,9 @@ jobs:
             curl -fL "$BASE/synthetic-20m.parquet"  -o packages/web/fixtures/synthetic-20m.parquet
           fi
 
-      - uses: actions/setup-node@v6
+      - name: Install Node.js and npm
+        uses: ./.github/actions/setup-node-npm
         with:
-          node-version: "24"
           cache: "npm"
 
       - name: Install dependencies
