@@ -76,7 +76,10 @@ export default function AnnotationFilterForm(props: AnnotationFilterFormProps) {
 
     // Top-level file attributes (file name, size, uploaded, etc.) never have their values
     // fetched (see useAnnotationValues), so there is nothing for a "Browse list" tab to show.
-    const canBrowseList = !TOP_LEVEL_FILE_ANNOTATION_NAMES.includes(props.annotation.name);
+    // Some annotations also don't have unique values stored in MongoDB because their cumulative
+    // size is too big to cache (e.g., Notes), so these also can't be browsed.
+    const canBrowseList =
+        !TOP_LEVEL_FILE_ANNOTATION_NAMES.includes(props.annotation.name) && items.length > 0;
 
     const typeHasDedicatedPicker = [
         AnnotationType.NUMBER,
