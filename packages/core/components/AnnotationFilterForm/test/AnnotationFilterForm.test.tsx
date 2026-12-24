@@ -234,6 +234,39 @@ describe("<AnnotationFilterForm />", () => {
             expect(queryAllByRole("listitem")).to.be.lengthOf(0);
         });
 
+        it("hides the browse list tab when an annotation does not return any values", async () => {
+            // arrange
+            const responseStub = {
+                when: `${FESBaseUrl.TEST}/file-explorer-service/1.0/annotations/${fooAnnotation.name}/values`,
+                respondWith: {
+                    data: { data: [] },
+                },
+            };
+            const mockHttpClient = createMockHttpClient(responseStub);
+            const annotationService = new HttpAnnotationService({
+                fileExplorerServiceBaseUrl: FESBaseUrl.TEST,
+                httpClient: mockHttpClient,
+            });
+            sandbox.stub(interaction.selectors, "getAnnotationService").returns(annotationService);
+            const { store } = configureMockStore({
+                state: initialState,
+                responseStubs: responseStub,
+            });
+
+            // act
+            const { findByDisplayValue, queryByRole, queryByText } = render(
+                <Provider store={store}>
+                    <AnnotationFilterForm annotation={fooAnnotation} />
+                </Provider>
+            );
+
+            // assert
+            expect(await findByDisplayValue("Contains")).to.exist;
+            expect(queryByRole("searchbox")).to.exist;
+            expect(queryByText("Browse list")).not.to.exist;
+            expect(queryByRole("listitem")).not.to.exist;
+        });
+
         it("accumulates same-operator search values as chips", async () => {
             // arrange
             const responseStub = {
